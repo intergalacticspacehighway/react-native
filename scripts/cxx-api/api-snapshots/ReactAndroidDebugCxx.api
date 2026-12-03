@@ -1552,6 +1552,11 @@ class facebook::react::JJSTimerExecutor : public jni::HybridClass<facebook::reac
   public void setTimerManager(std::weak_ptr<facebook::react::TimerManager> timerManager);
 }
 
+class facebook::react::JMainThreadScheduler : public facebook::jni::JavaClass<facebook::react::JMainThreadScheduler> {
+  public static constexpr auto kJavaDescriptor;
+  public static void registerNatives();
+}
+
 class facebook::react::JMessageQueueThread : public facebook::react::MessageQueueThread {
   public JMessageQueueThread(jni::alias_ref<JavaMessageQueueThread::javaobject> jobj);
   public virtual void quitSynchronous() override;

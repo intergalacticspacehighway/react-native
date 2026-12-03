@@ -10,6 +10,7 @@ package com.facebook.react.bridge
 import android.os.Handler
 import android.os.Looper
 import com.facebook.react.common.build.ReactBuildConfig
+import com.facebook.react.runtime.MainThreadScheduler
 
 /** Utility for interacting with the UI thread. */
 public object UiThreadUtil {
@@ -55,6 +56,22 @@ public object UiThreadUtil {
   /** Runs the given [Runnable] on the UI thread. */
   @JvmStatic
   public fun runOnUiThread(runnable: Runnable): Boolean = mainHandler.postDelayed(runnable, 0)
+
+  /**
+   * Runs the given [Runnable] on the UI thread and blocks until it is done. When the UI thread
+   * waits for the JavaScript thread, for example for a synchronous event, it runs the [Runnable]
+   * while it waits, so the two threads do not deadlock.
+   *
+   * Do not use this method unless you know what you are doing.
+   */
+  @JvmStatic
+  public fun unsafeRunOnUiThreadSync(runnable: Runnable) {
+    if (isOnUiThread()) {
+      runnable.run()
+      return
+    }
+    MainThreadScheduler.unsafeExecuteOnMainThreadSync(runnable)
+  }
 
   /** Runs the given [Runnable] on the UI thread after the specified delay. */
   @JvmStatic

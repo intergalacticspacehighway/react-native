@@ -10,6 +10,7 @@
 #include <react/jni/JReactMarker.h>
 
 #include "JJSTimerExecutor.h"
+#include "JMainThreadScheduler.h"
 #include "JReactHostInspectorTarget.h"
 #include "JReactInstance.h"
 
@@ -26,5 +27,6 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*unused*/) {
     facebook::react::JReactInstance::registerNatives();
     facebook::react::JJSTimerExecutor::registerNatives();
     facebook::react::JReactHostInspectorTarget::registerNatives();
+    facebook::react::JMainThreadScheduler::registerNatives();
   });
 }

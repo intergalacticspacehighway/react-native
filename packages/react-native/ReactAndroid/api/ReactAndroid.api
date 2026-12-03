@@ -1398,6 +1398,7 @@ public final class com/facebook/react/bridge/UiThreadUtil {
 	public static final fun removeOnUiThread (Ljava/lang/Runnable;)V
 	public static final fun runOnUiThread (Ljava/lang/Runnable;)Z
 	public static final fun runOnUiThread (Ljava/lang/Runnable;J)Z
+	public static final fun unsafeRunOnUiThreadSync (Ljava/lang/Runnable;)V
 }
 
 public final class com/facebook/react/bridge/UnexpectedNativeTypeException : java/lang/RuntimeException {

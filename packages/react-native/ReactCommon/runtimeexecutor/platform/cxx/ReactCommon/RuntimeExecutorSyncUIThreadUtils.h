@@ -35,4 +35,22 @@ inline static DataT executeSynchronouslyOnSameThread_CAN_DEADLOCK(
 
   return data;
 }
+
+/*
+ * Runs `work` on the main thread and blocks until it is done. While the main
+ * thread waits for the runtime in
+ * `executeSynchronouslyOnSameThread_CAN_DEADLOCK`, it runs `work` from there.
+ * Requires `setMainThreadScheduler`.
+ */
+void unsafeExecuteOnMainThreadSync(std::function<void()> work);
+
+/*
+ * Tells the functions above how to find the main thread and how to post work
+ * to it. Without it, the main thread does not run `unsafeExecuteOnMainThreadSync`
+ * work while it waits for the runtime.
+ */
+void setMainThreadScheduler(
+    std::function<bool()> isMainThread,
+    std::function<void(std::function<void()> &&)> postToMainThread);
+
 } // namespace facebook::react
