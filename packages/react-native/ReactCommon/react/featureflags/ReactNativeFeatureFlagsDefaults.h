@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<0c3c82b0d3987145d462522a75ea3d46>>
+ * @generated SignedSource<<a5b1274d2620f727ef85da96ef648653>>
  */
 
 /**
@@ -138,6 +138,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableFollowUpMountItemDispatchAndroid() override {
+    return false;
+  }
+
+  bool enableFrameStartMountingIOS() override {
     return false;
   }
 

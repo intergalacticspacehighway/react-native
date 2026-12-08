@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6be23375f384df8ffbf98e80e918e371>>
+ * @generated SignedSource<<3323f825d079b4dc3c68856bc01aa6dc>>
  */
 
 /**
@@ -78,6 +78,8 @@ public interface ReactNativeFeatureFlagsProvider {
   @DoNotStrip public fun enableFlushSync(): Boolean
 
   @DoNotStrip public fun enableFollowUpMountItemDispatchAndroid(): Boolean
+
+  @DoNotStrip public fun enableFrameStartMountingIOS(): Boolean
 
   @DoNotStrip public fun enableIOSCompressedTextFrameAdjustment(): Boolean
 

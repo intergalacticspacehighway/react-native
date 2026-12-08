@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<90dddd6905e38e939fbca832a7f93660>>
+ * @generated SignedSource<<107b87908bd7a8e52b8cdd8c71da7198>>
  */
 
 /**
@@ -204,6 +204,12 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enableFollowUpMountItemDispatchAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableFollowUpMountItemDispatchAndroid");
+    return method(javaProvider_);
+  }
+
+  bool enableFrameStartMountingIOS() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableFrameStartMountingIOS");
     return method(javaProvider_);
   }
 
@@ -801,6 +807,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableFollowUpMountItemDispatchAndroid(
   return ReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableFrameStartMountingIOS(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableFrameStartMountingIOS();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableIOSCompressedTextFrameAdjustment(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment();
@@ -1291,6 +1302,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enableFollowUpMountItemDispatchAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableFollowUpMountItemDispatchAndroid),
+      makeNativeMethod(
+        "enableFrameStartMountingIOS",
+        JReactNativeFeatureFlagsCxxInterop::enableFrameStartMountingIOS),
       makeNativeMethod(
         "enableIOSCompressedTextFrameAdjustment",
         JReactNativeFeatureFlagsCxxInterop::enableIOSCompressedTextFrameAdjustment),

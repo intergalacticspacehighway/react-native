@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<bb9122184dc3cfed487c311f71e2c489>>
+ * @generated SignedSource<<debb85a9d92064efe9b27426afc31b72>>
  */
 
 /**
@@ -136,6 +136,10 @@ bool ReactNativeFeatureFlags::enableFlushSync() {
 
 bool ReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid() {
   return getAccessor().enableFollowUpMountItemDispatchAndroid();
+}
+
+bool ReactNativeFeatureFlags::enableFrameStartMountingIOS() {
+  return getAccessor().enableFrameStartMountingIOS();
 }
 
 bool ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() {

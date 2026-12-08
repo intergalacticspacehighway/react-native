@@ -351,6 +351,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableFrameStartMountingIOS: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-08',
+        description:
+          'When enabled, async Fabric mounting transactions and view commands on iOS are aligned to frame start via CADisplayLink instead of running mid-frame via dispatch_async, coalescing commits per frame and reducing dropped frames.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableIOSCompressedTextFrameAdjustment: {
       defaultValue: false,
       metadata: {

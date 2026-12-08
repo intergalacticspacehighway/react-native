@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ca40171405a8dbe43139602c86e69b2e>>
+ * @generated SignedSource<<2402a6221e3639a384fa17b8a2e675b9>>
  */
 
 /**
@@ -93,6 +93,8 @@ class NativeReactNativeFeatureFlags
   bool enableFlushSync(jsi::Runtime& runtime);
 
   bool enableFollowUpMountItemDispatchAndroid(jsi::Runtime& runtime);
+
+  bool enableFrameStartMountingIOS(jsi::Runtime& runtime);
 
   bool enableIOSCompressedTextFrameAdjustment(jsi::Runtime& runtime);
 

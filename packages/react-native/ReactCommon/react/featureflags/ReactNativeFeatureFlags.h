@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8259e36d3fcfeb2571e8cd242c32777d>>
+ * @generated SignedSource<<283fb807a3ccf8e47c4f8c53353266cf>>
  */
 
 /**
@@ -180,6 +180,11 @@ class ReactNativeFeatureFlags {
    * When mount items are queued while MountItemDispatcher is already dispatching on Android (e.g. from a synchronous state update), dispatch them in the same frame instead of deferring them to the next one.
    */
   RN_EXPORT static bool enableFollowUpMountItemDispatchAndroid();
+
+  /**
+   * When enabled, async Fabric mounting transactions and view commands on iOS are aligned to frame start via CADisplayLink instead of running mid-frame via dispatch_async, coalescing commits per frame and reducing dropped frames.
+   */
+  RN_EXPORT static bool enableFrameStartMountingIOS();
 
   /**
    * Adjusts iOS Text drawing frames for compressed explicit line heights.

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2c06d04706ac3fa32981e4c741ae1238>>
+ * @generated SignedSource<<619d1f4904ae61a282919ceac8ec4c55>>
  * @flow strict
  * @noformat
  */
@@ -53,6 +53,7 @@ export interface Spec extends TurboModule {
   readonly enableFlexboxAutoMinSizeInStrictMode?: () => boolean;
   readonly enableFlushSync?: () => boolean;
   readonly enableFollowUpMountItemDispatchAndroid?: () => boolean;
+  readonly enableFrameStartMountingIOS?: () => boolean;
   readonly enableIOSCompressedTextFrameAdjustment?: () => boolean;
   readonly enableIOSTextBaselineOffsetPerLine?: () => boolean;
   readonly enableIOSViewClipToPaddingBox?: () => boolean;

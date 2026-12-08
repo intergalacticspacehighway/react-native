@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4a53050d0d4fd63f8d6eca624e8b5afc>>
+ * @generated SignedSource<<e217eb694d678f5d670fcc6b271f3b50>>
  * @flow strict
  * @noformat
  */
@@ -77,6 +77,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFlexboxAutoMinSizeInStrictMode: Getter<boolean>,
   enableFlushSync: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
+  enableFrameStartMountingIOS: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
@@ -340,6 +341,10 @@ export const enableFlushSync: Getter<boolean> = createNativeFlagGetter('enableFl
  * When mount items are queued while MountItemDispatcher is already dispatching on Android (e.g. from a synchronous state update), dispatch them in the same frame instead of deferring them to the next one.
  */
 export const enableFollowUpMountItemDispatchAndroid: Getter<boolean> = createNativeFlagGetter('enableFollowUpMountItemDispatchAndroid', false);
+/**
+ * When enabled, async Fabric mounting transactions and view commands on iOS are aligned to frame start via CADisplayLink instead of running mid-frame via dispatch_async, coalescing commits per frame and reducing dropped frames.
+ */
+export const enableFrameStartMountingIOS: Getter<boolean> = createNativeFlagGetter('enableFrameStartMountingIOS', false);
 /**
  * Adjusts iOS Text drawing frames for compressed explicit line heights.
  */

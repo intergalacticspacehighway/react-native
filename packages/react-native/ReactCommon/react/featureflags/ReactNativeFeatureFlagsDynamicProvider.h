@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c7f10a84495b2961f77fb66d7736d159>>
+ * @generated SignedSource<<c6c102ff553ea666f709535dea3c6e5d>>
  */
 
 /**
@@ -297,6 +297,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableFollowUpMountItemDispatchAndroid();
+  }
+
+  bool enableFrameStartMountingIOS() override {
+    auto value = values_["enableFrameStartMountingIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFrameStartMountingIOS();
   }
 
   bool enableIOSCompressedTextFrameAdjustment() override {

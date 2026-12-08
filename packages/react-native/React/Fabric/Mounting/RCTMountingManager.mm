@@ -8,6 +8,8 @@
 #import "RCTMountingManager.h"
 
 #import <QuartzCore/QuartzCore.h>
+#import <mutex>
+#import <vector>
 
 #import <React/RCTAssert.h>
 #import <React/RCTComponent.h>
@@ -140,20 +142,83 @@ static void RCTPerformMountInstructions(
   }
 }
 
+namespace {
+
+struct PendingMountOperation {
+  enum class Kind {
+    Transaction,
+    Command,
+    AccessibilityEvent,
+  };
+
+  Kind kind;
+  std::shared_ptr<const MountingCoordinator> mountingCoordinator;
+  ReactTag reactTag{};
+  NSString *commandName{nil};
+  NSArray *args{nil};
+  NSString *eventType{nil};
+};
+
+} // namespace
+
+@interface RCTMountingManager ()
+- (void)_displayLinkTick:(CADisplayLink *)sender;
+@end
+
+@interface RCTMountingManagerDisplayLinkTarget : NSObject
+@property (nonatomic, weak) RCTMountingManager *mountingManager;
+- (void)displayLinkTick:(CADisplayLink *)sender;
+@end
+
+@implementation RCTMountingManagerDisplayLinkTarget
+
+- (void)displayLinkTick:(CADisplayLink *)sender
+{
+  [_mountingManager _displayLinkTick:sender];
+}
+
+@end
+
 @implementation RCTMountingManager {
   RCTMountingTransactionObserverCoordinator _observerCoordinator;
   BOOL _transactionInFlight;
   BOOL _followUpTransactionRequired;
   std::shared_ptr<const ContextContainer> _contextContainer;
+  std::mutex _pendingOperationsMutex;
+  std::vector<PendingMountOperation> _pendingOperations;
+  BOOL _flushScheduled;
+  CADisplayLink *_displayLink;
+  RCTMountingManagerDisplayLinkTarget *_displayLinkTarget;
 }
 
 - (instancetype)init
 {
   if (self = [super init]) {
     _componentViewRegistry = [RCTComponentViewRegistry new];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(_applicationDidEnterBackground:)
+                                                 name:UIApplicationDidEnterBackgroundNotification
+                                               object:nil];
   }
 
   return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+  _displayLinkTarget.mountingManager = nil;
+  CADisplayLink *displayLink = _displayLink;
+  _displayLink = nil;
+  if (displayLink != nil) {
+    if (RCTIsMainQueue()) {
+      [displayLink invalidate];
+    } else {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        [displayLink invalidate];
+      });
+    }
+  }
 }
 
 - (void)setContextContainer:(std::shared_ptr<const ContextContainer>)contextContainer
@@ -175,6 +240,10 @@ static void RCTPerformMountInstructions(
 - (void)detachSurfaceFromView:(UIView *)view surfaceId:(SurfaceId)surfaceId
 {
   RCTAssertMainQueue();
+  if (!_transactionInFlight) {
+    [self _flushPendingOperations];
+  }
+
   RCTComponentViewDescriptor rootViewDescriptor = [_componentViewRegistry componentViewDescriptorWithTag:surfaceId];
 
   [rootViewDescriptor.view removeFromSuperview];
@@ -191,7 +260,19 @@ static void RCTPerformMountInstructions(
     // * No need to do a thread jump;
     // * No need to do expensive copy of all mutations;
     // * No need to allocate a block.
+    if (!_transactionInFlight) {
+      [self _flushPendingOperations];
+    }
     [self initiateTransaction:*mountingCoordinator];
+    return;
+  }
+
+  if ([self _isFrameStartMountingEnabled]) {
+    PendingMountOperation operation{
+        .kind = PendingMountOperation::Kind::Transaction,
+        .mountingCoordinator = std::move(mountingCoordinator),
+    };
+    [self _enqueuePendingOperation:std::move(operation)];
     return;
   }
 
@@ -207,7 +288,21 @@ static void RCTPerformMountInstructions(
     // Already on the proper thread, so:
     // * No need to do a thread jump;
     // * No need to allocate a block.
+    if (!_transactionInFlight) {
+      [self _flushPendingOperations];
+    }
     [self synchronouslyDispatchCommandOnUIThread:reactTag commandName:commandName args:args];
+    return;
+  }
+
+  if ([self _isFrameStartMountingEnabled]) {
+    PendingMountOperation operation{
+        .kind = PendingMountOperation::Kind::Command,
+        .reactTag = reactTag,
+        .commandName = commandName,
+        .args = args,
+    };
+    [self _enqueuePendingOperation:std::move(operation)];
     return;
   }
 
@@ -222,13 +317,155 @@ static void RCTPerformMountInstructions(
     // Already on the proper thread, so:
     // * No need to do a thread jump;
     // * No need to allocate a block.
+    if (!_transactionInFlight) {
+      [self _flushPendingOperations];
+    }
     [self synchronouslyDispatchAccessbilityEventOnUIThread:reactTag eventType:eventType];
+    return;
+  }
+
+  if ([self _isFrameStartMountingEnabled]) {
+    PendingMountOperation operation{
+        .kind = PendingMountOperation::Kind::AccessibilityEvent,
+        .reactTag = reactTag,
+        .eventType = eventType,
+    };
+    [self _enqueuePendingOperation:std::move(operation)];
     return;
   }
 
   RCTExecuteOnMainQueue(^{
     [self synchronouslyDispatchAccessbilityEventOnUIThread:reactTag eventType:eventType];
   });
+}
+
+- (BOOL)_isFrameStartMountingEnabled
+{
+  return ReactNativeFeatureFlags::enableFrameStartMountingIOS();
+}
+
+- (void)_enqueuePendingOperation:(PendingMountOperation)operation
+{
+  BOOL needsSchedule = NO;
+  {
+    std::lock_guard<std::mutex> lock(_pendingOperationsMutex);
+    BOOL coalesced = NO;
+    if (operation.kind == PendingMountOperation::Kind::Transaction) {
+      auto surfaceId = operation.mountingCoordinator->getSurfaceId();
+      // Coalesce with an earlier pending transaction for the same surface
+      // only if no command or accessibility event sits between them.
+      for (auto it = _pendingOperations.rbegin(); it != _pendingOperations.rend(); ++it) {
+        if (it->kind != PendingMountOperation::Kind::Transaction) {
+          break;
+        }
+        if (it->mountingCoordinator->getSurfaceId() == surfaceId) {
+          it->mountingCoordinator = std::move(operation.mountingCoordinator);
+          coalesced = YES;
+          break;
+        }
+      }
+    }
+
+    if (!coalesced) {
+      _pendingOperations.push_back(std::move(operation));
+    }
+
+    if (!_flushScheduled) {
+      _flushScheduled = YES;
+      needsSchedule = YES;
+    }
+  }
+
+  if (needsSchedule) {
+    __weak RCTMountingManager *weakSelf = self;
+    RCTExecuteOnMainQueue(^{
+      [weakSelf _ensureDisplayLinkRunning];
+    });
+  }
+}
+
+- (BOOL)_shouldMountImmediately
+{
+  RCTAssertMainQueue();
+  UIApplication *application = RCTSharedApplication();
+  return application != nil && application.applicationState == UIApplicationStateBackground;
+}
+
+- (void)_ensureDisplayLinkRunning
+{
+  RCTAssertMainQueue();
+
+  {
+    std::lock_guard<std::mutex> lock(_pendingOperationsMutex);
+    if (_pendingOperations.empty()) {
+      _flushScheduled = NO;
+      return;
+    }
+  }
+
+  if ([self _shouldMountImmediately]) {
+    [self _flushPendingOperations];
+    return;
+  }
+
+  if (_displayLink == nil) {
+    _displayLinkTarget = [RCTMountingManagerDisplayLinkTarget new];
+    _displayLinkTarget.mountingManager = self;
+    _displayLink = [CADisplayLink displayLinkWithTarget:_displayLinkTarget selector:@selector(displayLinkTick:)];
+    [_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+  }
+
+  _displayLink.paused = NO;
+}
+
+- (void)_displayLinkTick:(CADisplayLink *)sender
+{
+  TraceSection s("-[RCTMountingManager _displayLinkTick:]");
+  RCTAssertMainQueue();
+  [self _flushPendingOperations];
+}
+
+- (void)_applicationDidEnterBackground:(NSNotification *)notification
+{
+  RCTExecuteOnMainQueue(^{
+    [self _flushPendingOperations];
+  });
+}
+
+- (void)_flushPendingOperations
+{
+  RCTAssertMainQueue();
+
+  if (_displayLink != nil) {
+    _displayLink.paused = YES;
+  }
+
+  std::vector<PendingMountOperation> operations;
+  {
+    std::lock_guard<std::mutex> lock(_pendingOperationsMutex);
+    if (_pendingOperations.empty()) {
+      _flushScheduled = NO;
+      return;
+    }
+    operations.swap(_pendingOperations);
+    _flushScheduled = NO;
+  }
+
+  for (const auto &operation : operations) {
+    switch (operation.kind) {
+      case PendingMountOperation::Kind::Transaction:
+        [self initiateTransaction:*operation.mountingCoordinator];
+        break;
+      case PendingMountOperation::Kind::Command:
+        [self synchronouslyDispatchCommandOnUIThread:operation.reactTag
+                                         commandName:operation.commandName
+                                                args:operation.args];
+        break;
+      case PendingMountOperation::Kind::AccessibilityEvent:
+        [self synchronouslyDispatchAccessbilityEventOnUIThread:operation.reactTag eventType:operation.eventType];
+        break;
+    }
+  }
 }
 
 - (void)initiateTransaction:(const MountingCoordinator &)mountingCoordinator

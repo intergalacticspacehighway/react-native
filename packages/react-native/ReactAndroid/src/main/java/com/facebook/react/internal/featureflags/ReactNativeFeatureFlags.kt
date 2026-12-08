@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<4df06b6cd3bd70ba75273cd14f38c462>>
+ * @generated SignedSource<<8dfbe1828bb151ec5819933e1e411a4c>>
  */
 
 /**
@@ -197,6 +197,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableFollowUpMountItemDispatchAndroid(): Boolean = accessor.enableFollowUpMountItemDispatchAndroid()
+
+  /**
+   * When enabled, async Fabric mounting transactions and view commands on iOS are aligned to frame start via CADisplayLink instead of running mid-frame via dispatch_async, coalescing commits per frame and reducing dropped frames.
+   */
+  @JvmStatic
+  public fun enableFrameStartMountingIOS(): Boolean = accessor.enableFrameStartMountingIOS()
 
   /**
    * Adjusts iOS Text drawing frames for compressed explicit line heights.
