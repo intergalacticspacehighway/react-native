@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e6ee53d3afe6975ed2c8c7b2fd0fa2b2>>
+ * @generated SignedSource<<81755ae72850ca6557ad8c646b1af4f0>>
  */
 
 /**
@@ -55,6 +55,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
+  private var enableIOSTextLayoutReuseCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
   private var enableImagePrefetchingAndroidCache: Boolean? = null
   private var enableImagePrepareForDisplayIOSCache: Boolean? = null
@@ -436,6 +437,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIOSTextBaselineOffsetPerLine()
       accessedFeatureFlags.add("enableIOSTextBaselineOffsetPerLine")
       enableIOSTextBaselineOffsetPerLineCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIOSTextLayoutReuse(): Boolean {
+    var cached = enableIOSTextLayoutReuseCache
+    if (cached == null) {
+      cached = currentProvider.enableIOSTextLayoutReuse()
+      accessedFeatureFlags.add("enableIOSTextLayoutReuse")
+      enableIOSTextLayoutReuseCache = cached
     }
     return cached
   }

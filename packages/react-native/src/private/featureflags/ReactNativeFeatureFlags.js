@@ -4,8 +4,8 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<68f3b8992e64d5887cdcfea7a596d27a>>
- * @flow strictc
+ * @generated SignedSource<<c48d3a3d62376400b830c755396290d0>>
+ * @flow strict
  * @noformat
  */
 
@@ -81,6 +81,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
+  enableIOSTextLayoutReuse: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
   enableImagePrepareForDisplayIOS: Getter<boolean>,
@@ -360,6 +361,10 @@ export const enableIOSCompressedTextFrameAdjustment: Getter<boolean> = createNat
  * Applies base offset for each line of text separately on iOS.
  */
 export const enableIOSTextBaselineOffsetPerLine: Getter<boolean> = createNativeFlagGetter('enableIOSTextBaselineOffsetPerLine', false);
+/**
+ * Draws iOS Text with the TextKit objects that were built to measure it, instead of building them again on the main thread.
+ */
+export const enableIOSTextLayoutReuse: Getter<boolean> = createNativeFlagGetter('enableIOSTextLayoutReuse', false);
 /**
  * iOS Views will clip to their padding box vs border box
  */

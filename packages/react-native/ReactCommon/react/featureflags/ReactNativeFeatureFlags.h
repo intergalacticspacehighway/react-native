@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<680e6854021aa086082229502f82bdfd>>
+ * @generated SignedSource<<25dae3a5dcbfb237624f56fbb1a270e6>>
  */
 
 /**
@@ -195,6 +195,11 @@ class ReactNativeFeatureFlags {
    * Applies base offset for each line of text separately on iOS.
    */
   RN_EXPORT static bool enableIOSTextBaselineOffsetPerLine();
+
+  /**
+   * Draws iOS Text with the TextKit objects that were built to measure it, instead of building them again on the main thread.
+   */
+  RN_EXPORT static bool enableIOSTextLayoutReuse();
 
   /**
    * iOS Views will clip to their padding box vs border box

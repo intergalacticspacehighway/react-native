@@ -384,6 +384,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableIOSTextLayoutReuse: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-09',
+        description:
+          'Draws iOS Text with the TextKit objects that were built to measure it, instead of building them again on the main thread.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableIOSViewClipToPaddingBox: {
       defaultValue: false,
       metadata: {
