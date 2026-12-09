@@ -348,6 +348,50 @@ describe('VirtualizedList', () => {
     });
   });
 
+  it('does not render a cell again when the window moves past the cell before it', async () => {
+    const items = generateItems(100);
+    const renderCounts = new Map();
+    let component;
+    await act(() => {
+      component = create(
+        <VirtualizedList
+          initialNumToRender={1}
+          windowSize={3}
+          {...baseItemProps(items)}
+          renderItem={({item}) => {
+            renderCounts.set(item.key, (renderCounts.get(item.key) ?? 0) + 1);
+            return createElement('MockCellItem', {value: item.key});
+          }}
+          {...fixedHeightItemLayoutProps(10)}
+        />,
+      );
+    });
+
+    await act(() => {
+      simulateLayout(component, {
+        viewport: {width: 10, height: 50},
+        content: {width: 10, height: 1000},
+      });
+      performAllBatches();
+    });
+
+    // Scroll one item at a time, so that the first cell of the window
+    // changes on each step.
+    for (let y = 10; y <= 300; y += 10) {
+      await act(() => {
+        simulateScroll(component, {x: 0, y});
+        performAllBatches();
+      });
+    }
+
+    // The window moved: more items rendered than fit in it at once.
+    expect(renderCounts.size).toBeGreaterThan(30);
+    const renderedAgain = [...renderCounts]
+      .filter(([, count]) => count > 1)
+      .map(([key]) => key);
+    expect(renderedAgain).toEqual([]);
+  });
+
   it('handles nested lists', async () => {
     let component;
     await act(() => {

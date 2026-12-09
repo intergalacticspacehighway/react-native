@@ -994,7 +994,17 @@ class VirtualizedList extends StateSafePureComponent<
     } = this.props;
     const stickyOffset = ListHeaderComponent ? 1 : 0;
     const end = getItemCount(data) - 1;
-    let prevCellKey;
+    // Use the key of the item before `first` even when that item is not
+    // rendered. Otherwise the first cell gets a new `prevCellKey`, and renders
+    // again, each time the render window moves past the cell before it.
+    let prevCellKey =
+      first > 0 && first - 1 <= end
+        ? VirtualizedList._keyExtractor(
+            getItem(data, first - 1),
+            first - 1,
+            this.props,
+          )
+        : undefined;
     last = Math.min(end, last);
 
     for (let ii = first; ii <= last; ii++) {
