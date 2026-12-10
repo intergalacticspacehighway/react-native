@@ -8,6 +8,8 @@
 package com.facebook.react.views.textinput
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -20,6 +22,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.NinePatchDrawable
 import android.graphics.drawable.StateListDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
@@ -49,9 +52,12 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.webkit.MimeTypeMap
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.core.graphics.withTranslation
 import androidx.core.util.Predicate
+import androidx.core.view.ContentInfoCompat
+import androidx.core.view.OnReceiveContentListener
 import androidx.core.view.ViewCompat
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReactSoftExceptionLogger.logSoftException
@@ -60,6 +66,7 @@ import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.common.build.ReactBuildConfig
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatureFlags
+import com.facebook.react.modules.blob.BlobModule
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getBackgroundColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.getBorderColor
 import com.facebook.react.uimanager.BackgroundStyleApplicator.setBackgroundColor
@@ -134,6 +141,31 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
   internal var stagedAutoCapitalize: Int = 0
   public var submitBehavior: String? = null
   public var dragAndDropFilter: List<String>? = null
+
+  /** Null when `onPaste` is not set. */
+  internal var acceptPasteTypes: List<String>? = null
+    set(value) {
+      if (field == value) {
+        return
+      }
+      field = value
+      if (value == null) {
+        ViewCompat.setOnReceiveContentListener(this, null, null)
+      } else {
+        ViewCompat.setOnReceiveContentListener(
+            this,
+            receiveContentMimeTypes(value),
+            pasteContentListener,
+        )
+      }
+      if (isFocused) {
+        inputMethodManager.restartInput(this)
+      }
+    }
+
+  private val pasteContentListener = OnReceiveContentListener { _, payload ->
+    onReceivePasteContent(payload)
+  }
 
   private var disableFullscreen: Boolean
   private var selectionWatcher: SelectionWatcher? = null
@@ -1330,6 +1362,86 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
     super.onDraw(canvas)
   }
 
+  private fun onReceivePasteContent(payload: ContentInfoCompat): ContentInfoCompat? {
+    val acceptedTypes = acceptPasteTypes
+    val source = payload.source
+    if (
+        acceptedTypes == null ||
+            (source != ContentInfoCompat.SOURCE_CLIPBOARD &&
+                source != ContentInfoCompat.SOURCE_INPUT_METHOD)
+    ) {
+      return payload
+    }
+
+    val clip = payload.clip
+    val files = mutableListOf<ReactTextInputPasteEvent.PastedFile>()
+    val fileItems = mutableSetOf<ClipData.Item>()
+    if (acceptedTypes.isNotEmpty()) {
+      for (index in 0 until clip.itemCount) {
+        val item = clip.getItemAt(index)
+        val uri = item.uri ?: continue
+        val mimeType =
+            context.contentResolver.getType(uri) ?: firstFileMimeType(clip.description) ?: continue
+        if (mimeType.startsWith("text/") || !mimeTypeMatches(mimeType, acceptedTypes)) {
+          continue
+        }
+        val file = readPastedFile(uri, mimeType) ?: continue
+        files.add(file)
+        fileItems.add(item)
+      }
+    }
+
+    val remaining =
+        if (fileItems.isEmpty()) payload
+        else payload.partition { item -> fileItems.contains(item) }.second
+
+    var text: String? = null
+    if (remaining != null) {
+      val remainingClip = remaining.clip
+      val builder = StringBuilder()
+      for (index in 0 until remainingClip.itemCount) {
+        val itemText = remainingClip.getItemAt(index).coerceToText(context)
+        if (itemText.isNullOrEmpty()) {
+          continue
+        }
+        if (builder.isNotEmpty()) {
+          builder.append('\n')
+        }
+        builder.append(itemText)
+      }
+      if (builder.isNotEmpty()) {
+        text = builder.toString()
+      }
+    }
+
+    eventDispatcher?.dispatchEvent(
+        ReactTextInputPasteEvent(UIManagerHelper.getSurfaceId(this), id, text, files)
+    )
+    return remaining
+  }
+
+  private fun readPastedFile(uri: Uri, mimeType: String): ReactTextInputPasteEvent.PastedFile? {
+    val blobModule = UIManagerHelper.getReactContext(this).getNativeModule(BlobModule::class.java)
+    if (blobModule == null) {
+      FLog.w(TAG, "The Blob module is not available, so pasted files are not delivered to onPaste.")
+      return null
+    }
+    val bytes =
+        try {
+          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        } catch (e: Exception) {
+          FLog.w(TAG, "Could not read pasted content", e)
+          null
+        } ?: return null
+    return ReactTextInputPasteEvent.PastedFile(
+        blobId = blobModule.store(bytes),
+        size = bytes.size,
+        type = mimeType,
+        name = pastedFileName(mimeType),
+        lastModified = System.currentTimeMillis().toDouble(),
+    )
+  }
+
   public override fun onDragEvent(event: DragEvent): Boolean {
     val dragFilter = dragAndDropFilter
     if (dragFilter != null && event.action == DragEvent.ACTION_DRAG_STARTED) {
@@ -1463,4 +1575,45 @@ public open class ReactEditText public constructor(context: Context) : AppCompat
       return true
     }
   }
+}
+
+private fun mimeTypeMatches(mimeType: String, patterns: List<String>): Boolean {
+  val lowercaseMimeType = mimeType.lowercase()
+  return patterns.any { pattern ->
+    val lowercasePattern = pattern.lowercase()
+    lowercasePattern == "*/*" ||
+        lowercasePattern == lowercaseMimeType ||
+        (lowercasePattern.endsWith("/*") &&
+            lowercaseMimeType.startsWith(lowercasePattern.dropLast(1)))
+  }
+}
+
+/** The platform rejects MIME types that start with `*`. */
+private fun receiveContentMimeTypes(acceptPasteTypes: List<String>): Array<String> {
+  val mimeTypes = linkedSetOf("text/*")
+  for (type in acceptPasteTypes) {
+    if (type == "*/*") {
+      mimeTypes.addAll(listOf("image/*", "video/*", "audio/*", "application/*"))
+    } else if (!type.startsWith("*")) {
+      mimeTypes.add(type)
+    }
+  }
+  return mimeTypes.toTypedArray()
+}
+
+private fun firstFileMimeType(description: ClipDescription): String? {
+  for (index in 0 until description.mimeTypeCount) {
+    val mimeType = description.getMimeType(index)
+    if (!mimeType.startsWith("text/")) {
+      return mimeType
+    }
+  }
+  return null
+}
+
+private fun pastedFileName(mimeType: String): String {
+  val baseName =
+      listOf("image", "video", "audio").firstOrNull { mimeType.startsWith("$it/") } ?: "file"
+  val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+  return if (extension != null) "$baseName.$extension" else baseName
 }

@@ -62,6 +62,8 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (RCTSurfaceView *)view;
 
+@property (nonatomic, weak, readonly, nullable) RCTSurfacePresenter *surfacePresenter;
+
 #pragma mark - Layout: Setting the size constrains
 
 /**

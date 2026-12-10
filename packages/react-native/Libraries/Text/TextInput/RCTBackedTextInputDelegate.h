@@ -41,6 +41,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView;
 
+// Called before the default paste. Return `NO` to skip it.
+- (BOOL)textInputShouldPaste;
+
+// Returns `YES` to show "Paste" for accepted non-text content.
+- (BOOL)textInputCanPasteAcceptedContent;
+
+- (BOOL)textInputSupportsImagePaste;
+
 @end
 
 NS_ASSUME_NONNULL_END

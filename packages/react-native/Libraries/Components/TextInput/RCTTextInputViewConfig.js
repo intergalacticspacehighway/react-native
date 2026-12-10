@@ -92,9 +92,13 @@ const RCTTextInputViewConfig: PartialViewConfigWithoutName = {
     topKeyPressSync: {
       registrationName: 'onKeyPressSync',
     },
+    topPaste: {
+      registrationName: 'onPaste',
+    },
   },
   validAttributes: {
     acceptDragAndDropTypes: true,
+    acceptPasteTypes: true,
     dynamicTypeRamp: true,
     fontSize: true,
     fontWeight: true,

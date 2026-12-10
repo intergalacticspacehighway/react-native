@@ -11,7 +11,7 @@
 'use strict';
 
 import type {RNTesterModuleExample} from '../../types/RNTesterTypes';
-import type {TextStyle} from 'react-native';
+import type {TextInputPasteEvent, TextStyle} from 'react-native';
 
 import RNTesterButton from '../../components/RNTesterButton';
 import RNTesterText from '../../components/RNTesterText';
@@ -21,6 +21,7 @@ import * as React from 'react';
 import {createRef, memo, useContext, useState} from 'react';
 import {
   Button,
+  Image,
   Platform,
   StyleSheet,
   Switch,
@@ -29,7 +30,81 @@ import {
   View,
 } from 'react-native';
 
+type PastedContent = {
+  count: number,
+  inputName: string,
+  types: ReadonlyArray<string>,
+  text: string,
+  files: TextInputPasteEvent['nativeEvent']['clipboardData']['files'],
+};
+
+function PasteExample(): React.Node {
+  const [pasted, setPasted] = useState<?PastedContent>(null);
+
+  const onPasteFor =
+    (inputName: string) =>
+    (event: TextInputPasteEvent): void => {
+      const {clipboardData} = event.nativeEvent;
+      setPasted(previous => ({
+        count: (previous?.count ?? 0) + 1,
+        inputName,
+        types: clipboardData.types,
+        text: clipboardData.getData('text/plain'),
+        files: clipboardData.files,
+      }));
+    };
+
+  return (
+    <View>
+      <ExampleTextInput
+        acceptPasteTypes={['image/*', 'video/*', 'application/pdf']}
+        multiline={true}
+        onPaste={onPasteFor('media')}
+        placeholder="Paste text, an image, a video or a PDF"
+        style={styles.multiline}
+        testID="paste-media-input"
+      />
+      <ExampleTextInput
+        onPaste={onPasteFor('text')}
+        placeholder="onPaste without acceptPasteTypes (text only)"
+        testID="paste-text-input"
+      />
+      {pasted == null ? (
+        <RNTesterText testID="paste-result">Nothing pasted yet</RNTesterText>
+      ) : (
+        <View testID="paste-result">
+          <RNTesterText>{`Paste #${pasted.count} in: ${pasted.inputName}`}</RNTesterText>
+          <RNTesterText>{`types: ${JSON.stringify(pasted.types)}`}</RNTesterText>
+          <RNTesterText>{`text: ${JSON.stringify(pasted.text)}`}</RNTesterText>
+          <RNTesterText>{`files: ${pasted.files.length}`}</RNTesterText>
+          {pasted.files.map((file, index) => (
+            <View key={index}>
+              <RNTesterText>
+                {`${file.name} (${file.type}, ${file.size} bytes)`}
+              </RNTesterText>
+              {file.type.startsWith('image/') ? (
+                <Image
+                  source={{
+                    // $FlowFixMe[incompatible-type] Flow types the global URL with the DOM Blob; RN's File is RN's Blob.
+                    uri: URL.createObjectURL(file),
+                  }}
+                  style={styles.pastedImage}
+                />
+              ) : null}
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  pastedImage: {
+    height: 120,
+    resizeMode: 'contain',
+    width: 120,
+  },
   multiline: {
     height: 50,
     marginBottom: 4,
@@ -1230,6 +1305,13 @@ module.exports = [
           />
         </View>
       );
+    },
+  },
+  {
+    title: 'Paste',
+    name: 'paste',
+    render: function (): React.Node {
+      return <PasteExample />;
     },
   },
 ] as Array<RNTesterModuleExample>;

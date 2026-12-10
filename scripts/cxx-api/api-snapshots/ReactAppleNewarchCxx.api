@@ -1076,6 +1076,7 @@ interface RCTFabricSurface : public NSObject <RCTSurfaceProtocol> {
   public @property (assign, readonly) CGSize intrinsicSize;
   public @property (assign, readonly) CGSize maximumSize;
   public @property (assign, readonly) CGSize minimumSize;
+  public @property (weak, readonly) RCTSurfacePresenter* surfacePresenter;
   public virtual BOOL synchronouslyWaitFor:(NSTimeInterval timeout);
   public virtual CGSize sizeThatFitsMinimumSize:maximumSize:(CGSize minimumSize, CGSize maximumSize);
   public virtual RCTSurfaceView* view();
@@ -2490,10 +2491,13 @@ protocol RCTAutoInsetsProtocol {
 }
 
 protocol RCTBackedTextInputDelegate : public NSObject {
+  public virtual BOOL textInputCanPasteAcceptedContent();
   public virtual BOOL textInputShouldBeginEditing();
   public virtual BOOL textInputShouldEndEditing();
+  public virtual BOOL textInputShouldPaste();
   public virtual BOOL textInputShouldReturn();
   public virtual BOOL textInputShouldSubmitOnReturn();
+  public virtual BOOL textInputSupportsImagePaste();
   public virtual NSString* textInputShouldChangeText:inRange:(NSString* text, NSRange range);
   public virtual void scrollViewDidScroll:(UIScrollView* scrollView);
   public virtual void textInputDidBeginEditing();

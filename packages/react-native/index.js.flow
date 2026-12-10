@@ -169,6 +169,7 @@ export type {
   TextInputEndEditingEvent,
   TextInputFocusEvent,
   TextInputKeyPressEvent,
+  TextInputPasteEvent,
   TextInputSelectionChangeEvent,
   TextInputSubmitEditingEvent,
   ReturnKeyTypeOptions,
