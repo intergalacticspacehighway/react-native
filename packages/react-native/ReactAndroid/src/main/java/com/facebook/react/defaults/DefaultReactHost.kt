@@ -22,7 +22,6 @@ import com.facebook.react.runtime.BindingsInstaller
 import com.facebook.react.runtime.JSRuntimeFactory
 import com.facebook.react.runtime.ReactHostImpl
 import com.facebook.react.runtime.cxxreactpackage.CxxReactPackage
-import com.facebook.react.runtime.hermes.HermesInstance
 import java.lang.Exception
 
 /**
@@ -92,7 +91,7 @@ public object DefaultReactHost {
             jsMainModulePath = jsMainModulePath,
             jsBundleLoader = bundleLoader,
             reactPackages = packageList,
-            jsRuntimeFactory = jsRuntimeFactory ?: HermesInstance(),
+            jsRuntimeFactory = jsRuntimeFactory,
             bindingsInstaller = bindingsInstaller,
             turboModuleManagerDelegateBuilder = defaultTmmDelegateBuilder,
             exceptionHandler = exceptionHandler,

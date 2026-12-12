@@ -27,7 +27,7 @@ import com.facebook.react.runtime.hermes.HermesInstance
  * @param jsBundleLoader Bundle loader to use when setting up JS environment. <p>Example:
  *   [JSBundleLoader.createFileLoader(application, bundleFile)]
  * @param reactPackages list of reactPackages to expose Native Modules and View Components to JS
- * @param jsRuntimeFactory Object that holds a native reference to the JS Runtime factory
+ * @param jsRuntimeFactory JS runtime factory. If omitted, Hermes is initialized on first access.
  * @param bindingsInstaller Object that holds a native C++ references that allow host applications
  *   to install C++ objects into jsi::Runtime during the initialization of React Native
  * @param exceptionHandler Callback that can be used by React Native host applications to react to
@@ -39,10 +39,22 @@ public class DefaultReactHostDelegate(
     override val jsMainModulePath: String,
     override val jsBundleLoader: JSBundleLoader,
     override val reactPackages: List<ReactPackage> = emptyList(),
-    override val jsRuntimeFactory: JSRuntimeFactory = HermesInstance(),
+    jsRuntimeFactory: JSRuntimeFactory? = null,
     override val bindingsInstaller: BindingsInstaller? = null,
     private val exceptionHandler: (Exception) -> Unit = { throw it },
     override val turboModuleManagerDelegateBuilder: ReactPackageTurboModuleManagerDelegate.Builder,
 ) : ReactHostDelegate {
+  // Creating HermesInstance loads native libraries. Wait until ReactInstance requests the
+  // factory on the host executor, and reuse it across reloads of this host.
+  override val jsRuntimeFactory: JSRuntimeFactory by lazy {
+    jsRuntimeFactory
+        ?: try {
+          HermesInstance()
+        } catch (error: LinkageError) {
+          // ReactHost's task executor propagates Exceptions, not Errors.
+          throw IllegalStateException("Failed to load the Hermes runtime factory", error)
+        }
+  }
+
   override fun handleInstanceException(error: Exception): Unit = exceptionHandler(error)
 }

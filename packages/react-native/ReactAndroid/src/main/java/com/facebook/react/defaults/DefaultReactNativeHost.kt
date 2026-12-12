@@ -20,7 +20,6 @@ import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.fabric.ComponentFactory
 import com.facebook.react.fabric.FabricUIManagerProviderImpl
 import com.facebook.react.runtime.JSRuntimeFactory
-import com.facebook.react.runtime.hermes.HermesInstance
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.react.uimanager.ViewManagerResolver
 
@@ -117,14 +116,13 @@ protected constructor(
       context: Context,
       jsRuntimeFactory: JSRuntimeFactory? = null,
   ): ReactHost {
-    val concreteJSRuntimeFactory = jsRuntimeFactory ?: HermesInstance()
     return DefaultReactHost.getDefaultReactHost(
         context,
         getPackages(),
         getJSMainModuleName(),
         getBundleAssetName() ?: "index.android.bundle",
         getJSBundleFile(),
-        concreteJSRuntimeFactory,
+        jsRuntimeFactory,
         getUseDeveloperSupport(),
     )
   }

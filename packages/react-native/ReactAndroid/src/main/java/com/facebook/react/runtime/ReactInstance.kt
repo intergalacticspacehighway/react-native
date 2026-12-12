@@ -119,6 +119,8 @@ internal class ReactInstance(
      * Prepare the ReactInstance by installing JSI bindings, initializing Fabric + TurboModules, and
      * loading the JS bundle.
      */
+    // Resolve the factory before starting the queue threads in case engine loading fails.
+    val jsRuntimeFactory = delegate.jsRuntimeFactory
     val spec =
         ReactQueueConfigurationSpec(
             MessageQueueThreadSpec.newBackgroundThreadSpec("v_native"),
@@ -150,7 +152,7 @@ internal class ReactInstance(
 
     mHybridData =
         initHybrid(
-            delegate.jsRuntimeFactory,
+            jsRuntimeFactory,
             jsMessageQueueThread,
             nativeModulesMessageQueueThread,
             javaTimerManager,
