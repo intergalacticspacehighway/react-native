@@ -614,7 +614,8 @@ class NetworkingModuleTest {
               uri.scheme == "file" && responseType == "blob"
 
           @Throws(IOException::class)
-          override fun fetch(uri: Uri): Pair<WritableMap, ByteArray> = blobResponse to testData
+          override fun fetch(uri: Uri): Pair<WritableMap, () -> ByteArray> =
+              blobResponse to { testData }
         }
 
     networkingModule.addUriHandler(fileUriHandler)

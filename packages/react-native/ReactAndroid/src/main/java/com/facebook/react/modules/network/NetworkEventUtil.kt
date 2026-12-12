@@ -24,6 +24,9 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okhttp3.Response
 import okio.Buffer
+import okio.Sink
+import okio.Timeout
+import okio.buffer
 
 /**
  * Utility class for reporting network lifecycle events to JavaScript and InspectorNetworkReporter.
@@ -140,8 +143,19 @@ internal object NetworkEventUtil {
       data: WritableMap,
       rawData: ByteArray,
   ) {
+    onDataReceived(reactContext, requestId, devToolsRequestId, data) { rawData }
+  }
+
+  /** Like [onDataReceived], but reads the raw data only when the network inspector needs it. */
+  fun onDataReceived(
+      reactContext: ReactApplicationContext?,
+      requestId: Int,
+      devToolsRequestId: String,
+      data: WritableMap,
+      readRawData: () -> ByteArray,
+  ) {
     if (InspectorNetworkReporter.isDebuggingEnabled()) {
-      val encodedData = Base64.encodeToString(rawData, Base64.NO_WRAP)
+      val encodedData = Base64.encodeToString(readRawData(), Base64.NO_WRAP)
       InspectorNetworkReporter.maybeStoreResponseBody(
           devToolsRequestId,
           encodedData,
@@ -274,6 +288,11 @@ internal object NetworkEventUtil {
     }
 
     return try {
+      val length = body.contentLength()
+      if (length > MAX_BODY_PREVIEW_SIZE) {
+        return readLargeBodyPreview(body, length)
+      }
+
       val buffer = Buffer()
       body.writeTo(buffer)
 
@@ -324,6 +343,44 @@ internal object NetworkEventUtil {
     } else {
       out.substring(0, MAX_BODY_PREVIEW_SIZE) + "... (truncated, ${out.length} bytes total)"
     }
+  }
+
+  /**
+   * Reads only the start of a large body, so the preview does not copy the whole body into memory.
+   * The write stops when the preview is full.
+   */
+  @Throws(IOException::class)
+  private fun readLargeBodyPreview(body: RequestBody, length: Long): String {
+    val preview = Buffer()
+    val sink = PreviewSink(preview, MAX_BODY_PREVIEW_SIZE.toLong()).buffer()
+    try {
+      body.writeTo(sink)
+      sink.flush()
+    } catch (e: PreviewFullException) {
+      // Expected: the preview has all the bytes it needs.
+    }
+    return preview.readUtf8() + "... (truncated, ${length} bytes total)"
+  }
+
+  /** Thrown by [PreviewSink] to stop a write when the preview is full. */
+  private class PreviewFullException : IOException()
+
+  /** Keeps the first [limit] bytes written to it in [preview], then stops the write. */
+  private class PreviewSink(private val preview: Buffer, private val limit: Long) : Sink {
+    override fun write(source: Buffer, byteCount: Long) {
+      val keep = minOf(byteCount, limit - preview.size)
+      preview.write(source, keep)
+      source.skip(byteCount - keep)
+      if (preview.size >= limit) {
+        throw PreviewFullException()
+      }
+    }
+
+    override fun flush() = Unit
+
+    override fun timeout(): Timeout = Timeout.NONE
+
+    override fun close() = Unit
   }
 
   /** Placeholder for a one-shot body, including the byte count when known. */

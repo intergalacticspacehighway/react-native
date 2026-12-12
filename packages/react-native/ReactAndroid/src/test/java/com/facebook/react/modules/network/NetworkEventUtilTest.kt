@@ -26,6 +26,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
+import okio.BufferedSink
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -480,6 +481,33 @@ class NetworkEventUtilTest {
     NetworkEventUtil.getRequestBodyPreview(body)
 
     assertThat(stream.available()).isEqualTo(fileBytes.size)
+  }
+
+  @Test
+  fun testGetRequestBodyPreviewReadsOnlyStartOfLargeBody() {
+    val length = 5L * 1024 * 1024
+    var bytesWritten = 0L
+    val body =
+        object : RequestBody() {
+          override fun contentType(): MediaType? = MediaType.parse("text/plain")
+
+          override fun contentLength(): Long = length
+
+          override fun writeTo(sink: BufferedSink) {
+            val chunk = ByteArray(64 * 1024) { 'a'.code.toByte() }
+            while (bytesWritten < length) {
+              sink.write(chunk)
+              bytesWritten += chunk.size
+            }
+          }
+        }
+
+    val preview = checkNotNull(NetworkEventUtil.getRequestBodyPreview(body))
+
+    val previewSize = 512 * 1024
+    assertThat(preview).isEqualTo("a".repeat(previewSize) + "... (truncated, $length bytes total)")
+    // The write stops soon after the preview is full.
+    assertThat(bytesWritten).isLessThan(2L * previewSize)
   }
 
   @Test
