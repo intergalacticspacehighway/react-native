@@ -67,9 +67,10 @@ public class NetworkingModule(
     fun supports(uri: Uri, responseType: String): Boolean
 
     /**
-     * Fetch the URI and return a tuple containing the JS body payload and the raw response body.
+     * Fetch the URI and return a tuple containing the JS body payload and a function that reads the
+     * raw response body. The raw body is read only when the network inspector needs it.
      */
-    @Throws(IOException::class) fun fetch(uri: Uri): Pair<WritableMap, ByteArray>
+    @Throws(IOException::class) fun fetch(uri: Uri): Pair<WritableMap, () -> ByteArray>
   }
 
   /** Allows adding custom handling to build the [RequestBody] from the JS body payload. */
@@ -319,7 +320,7 @@ public class NetworkingModule(
       // Check if a handler is registered
       for (handler in uriHandlers) {
         if (handler.supports(uri, responseType)) {
-          val (res, rawBody) = handler.fetch(uri)
+          val (res, readRawBody) = handler.fetch(uri)
           val encodedDataLength = res.toString().toByteArray().size
           NetworkEventUtil.onResponseReceived(
               reactApplicationContext,
@@ -335,7 +336,7 @@ public class NetworkingModule(
               requestId,
               devToolsRequestId,
               res,
-              rawBody,
+              readRawBody,
           )
           NetworkEventUtil.onRequestSuccess(
               reactApplicationContext,

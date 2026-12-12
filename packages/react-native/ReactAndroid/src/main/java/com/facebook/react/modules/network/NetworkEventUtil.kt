@@ -140,8 +140,19 @@ internal object NetworkEventUtil {
       data: WritableMap,
       rawData: ByteArray,
   ) {
+    onDataReceived(reactContext, requestId, devToolsRequestId, data) { rawData }
+  }
+
+  /** Like [onDataReceived], but reads the raw data only when the network inspector needs it. */
+  fun onDataReceived(
+      reactContext: ReactApplicationContext?,
+      requestId: Int,
+      devToolsRequestId: String,
+      data: WritableMap,
+      readRawData: () -> ByteArray,
+  ) {
     if (InspectorNetworkReporter.isDebuggingEnabled()) {
-      val encodedData = Base64.encodeToString(rawData, Base64.NO_WRAP)
+      val encodedData = Base64.encodeToString(readRawData(), Base64.NO_WRAP)
       InspectorNetworkReporter.maybeStoreResponseBody(
           devToolsRequestId,
           encodedData,

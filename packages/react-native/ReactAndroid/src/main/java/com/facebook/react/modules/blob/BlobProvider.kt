@@ -63,6 +63,11 @@ public class BlobProvider : ContentProvider() {
       throw RuntimeException("No blob module associated with BlobProvider")
     }
 
+    val fileRange = getFileRange(blobModule, uri)
+    if (fileRange != null) {
+      return openFileRange(fileRange)
+    }
+
     val data =
         blobModule.resolve(uri) ?: throw FileNotFoundException("Cannot open $uri, blob not found.")
 
@@ -104,6 +109,42 @@ public class BlobProvider : ContentProvider() {
     }
 
     return readSide
+  }
+
+  @Throws(FileNotFoundException::class)
+  private fun getFileRange(blobModule: BlobModule, uri: Uri): BlobModule.FileRange? {
+    return try {
+      blobModule.getFileRange(
+          uri.lastPathSegment,
+          uri.getQueryParameter("offset")?.toInt() ?: 0,
+          uri.getQueryParameter("size")?.toInt() ?: -1,
+      )
+    } catch (e: IOException) {
+      throw FileNotFoundException("Cannot open $uri: ${e.message}")
+    }
+  }
+
+  /** Gives the reader the file itself, or streams the range through a pipe. */
+  private fun openFileRange(range: BlobModule.FileRange): ParcelFileDescriptor? {
+    if (range.offset == 0L && range.length == range.file.length()) {
+      return ParcelFileDescriptor.open(range.file, ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    val pipe: Array<ParcelFileDescriptor>
+    try {
+      pipe = ParcelFileDescriptor.createPipe()
+    } catch (exception: IOException) {
+      return null
+    }
+    val writeSide = pipe[1]
+    executor.submit {
+      try {
+        ParcelFileDescriptor.AutoCloseOutputStream(writeSide).use { range.writeTo(it) }
+      } catch (exception: IOException) {
+        // no-op
+      }
+    }
+    return pipe[0]
   }
 
   private companion object {
