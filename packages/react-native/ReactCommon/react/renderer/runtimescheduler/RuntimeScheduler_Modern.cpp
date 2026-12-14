@@ -197,6 +197,45 @@ void RuntimeScheduler_Modern::executeNowOnTheSameThread(
   }
 }
 
+void RuntimeScheduler_Modern::executeNowOnTheSameThreadAndFlushWork(
+    RawCallback&& callback) {
+  TraceSection s("RuntimeScheduler::executeNowOnTheSameThreadAndFlushWork");
+
+  auto currentTime = now_();
+  auto priority = SchedulerPriority::ImmediatePriority;
+  auto expirationTime = currentTime + timeoutForSchedulerPriority(priority);
+  Task task{priority, std::move(callback), expirationTime};
+
+  syncTaskRequests_++;
+  executeSynchronouslyOnSameThread_CAN_DEADLOCK(
+      runtimeExecutor_, [&](jsi::Runtime& runtime) mutable {
+        syncTaskRequests_--;
+        auto previousPriority = currentPriority_;
+        runEventLoopTick(runtime, task);
+        // Run the work the callback queued (for example the React render it
+        // scheduled), and its rendering update, before giving the runtime
+        // back. Idle tasks stay on the JavaScript thread.
+        auto next = selectTask();
+        while (next && next->priority != SchedulerPriority::IdlePriority) {
+          runEventLoopTick(runtime, *next);
+          next = selectTask();
+        }
+        currentPriority_ = previousPriority;
+      });
+
+  bool shouldScheduleEventLoop = false;
+  {
+    std::unique_lock lock(schedulingMutex_);
+    if (!taskQueue_.empty() && !isEventLoopScheduled_) {
+      isEventLoopScheduled_ = true;
+      shouldScheduleEventLoop = true;
+    }
+  }
+  if (shouldScheduleEventLoop) {
+    scheduleEventLoop();
+  }
+}
+
 void RuntimeScheduler_Modern::callExpiredTasks(jsi::Runtime& runtime) {
   // No-op in the event loop implementation.
 }

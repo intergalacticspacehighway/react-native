@@ -56,6 +56,10 @@ class RuntimeScheduler_Legacy final : public RuntimeSchedulerBase {
    * component.
    */
   void executeNowOnTheSameThread(RawCallback &&callback) override;
+  void executeNowOnTheSameThreadAndFlushWork(RawCallback &&callback) override
+  {
+    executeNowOnTheSameThread(std::move(callback));
+  }
 
   /*
    * Adds a JavaScript callback to priority queue with given priority.

@@ -9,6 +9,10 @@
 
 #import <array>
 #import <cmath>
+#import <cstdlib>
+#import <list>
+#import <mutex>
+#import <unordered_map>
 
 #import "RCTAttributedTextUtils.h"
 
@@ -18,14 +22,88 @@
 #import <react/renderer/textlayoutmanager/TextMeasurementRounding.h>
 #import <react/utils/ManagedObjectWrapper.h>
 #import <react/utils/SimpleThreadSafeCache.h>
+#import <react/utils/hash_combine.h>
 
 using namespace facebook::react;
+
+extern "C" void RNStartupAdd(const char *name, double value) __attribute__((weak));
+static inline void RNStartupAddTextReuse(double v)
+{
+  if (RNStartupAdd != nullptr) {
+    RNStartupAdd("text.reuseHits", v);
+  }
+}
+
+namespace {
+
+static bool RCTTextLayoutReuseEnabled()
+{
+  static bool enabled = getenv("BENCH_TEXT_REUSE") != nullptr;
+  return enabled;
+}
+
+struct RCTPreparedTextKey {
+  AttributedString attributedString;
+  ParagraphAttributes paragraphAttributes;
+
+  bool operator==(const RCTPreparedTextKey &rhs) const = default;
+};
+
+struct RCTPreparedTextKeyHash {
+  size_t operator()(const RCTPreparedTextKey &key) const
+  {
+    return hash_combine(key.attributedString, key.paragraphAttributes);
+  }
+};
+
+// Text storages built to measure a paragraph, kept so that drawing does not build them again.
+// `take` removes the storage, so only one thread uses it.
+class RCTPreparedTextCache {
+ public:
+  void store(RCTPreparedTextKey &&key, NSTextStorage *textStorage)
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto it = map_.find(key); it != map_.end()) {
+      list_.erase(it->second);
+      map_.erase(it);
+    }
+    list_.emplace_front(std::move(key), textStorage);
+    map_.emplace(list_.front().first, list_.begin());
+    if (list_.size() > kMaximumSize) {
+      map_.erase(list_.back().first);
+      list_.pop_back();
+    }
+  }
+
+  NSTextStorage *_Nullable take(const RCTPreparedTextKey &key)
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = map_.find(key);
+    if (it == map_.end()) {
+      return nil;
+    }
+    NSTextStorage *textStorage = it->second->second;
+    list_.erase(it->second);
+    map_.erase(it);
+    return textStorage;
+  }
+
+ private:
+  static constexpr size_t kMaximumSize = 256;
+  using Entry = std::pair<RCTPreparedTextKey, NSTextStorage *>;
+  std::mutex mutex_;
+  std::list<Entry> list_;
+  std::unordered_map<RCTPreparedTextKey, std::list<Entry>::iterator, RCTPreparedTextKeyHash> map_;
+};
+
+} // namespace
 
 @interface RCTTextLayoutManager () <NSLayoutManagerDelegate>
 @end
 
 @implementation RCTTextLayoutManager {
   SimpleThreadSafeCache<AttributedString, std::shared_ptr<void>, 256> _cache;
+  RCTPreparedTextCache _preparedTextCache;
 }
 
 static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsizeMode)
@@ -79,6 +157,22 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                              layoutContext:(TextLayoutContext)layoutContext
                          layoutConstraints:(LayoutConstraints)layoutConstraints
 {
+  if (RCTTextLayoutReuseEnabled() && !paragraphAttributes.adjustsFontSizeToFit) {
+    NSAttributedString *nsAttributedString = [self _nsAttributedStringFromAttributedString:attributedString];
+    if (nsAttributedString.length == 0) {
+      return {};
+    }
+    NSTextStorage *textStorage =
+        [self _textStorageAndLayoutManagerWithAttributesString:nsAttributedString
+                                           paragraphAttributes:paragraphAttributes
+                                                          size:CGSize{layoutConstraints.maximumSize.width, CGFLOAT_MAX}];
+    auto measurement = [self _measureTextStorage:textStorage
+                             paragraphAttributes:paragraphAttributes
+                                   layoutContext:layoutContext];
+    _preparedTextCache.store(
+        {.attributedString = attributedString, .paragraphAttributes = paragraphAttributes}, textStorage);
+    return measurement;
+  }
   return [self measureNSAttributedString:[self _nsAttributedStringFromAttributedString:attributedString]
                      paragraphAttributes:paragraphAttributes
                            layoutContext:layoutContext
@@ -148,10 +242,25 @@ static CGSize RCTTextLayoutSizeForFrameSize(CGSize frameSize, const ParagraphAtt
                        frame:(CGRect)frame
            drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block
 {
-  NSTextStorage *textStorage = [self
-      _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
-                                   paragraphAttributes:paragraphAttributes
-                                                  size:RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes)];
+  CGSize layoutSize = RCTTextLayoutSizeForFrameSize(frame.size, paragraphAttributes);
+  NSTextStorage *textStorage = nil;
+  if (RCTTextLayoutReuseEnabled() && !paragraphAttributes.adjustsFontSizeToFit) {
+    textStorage =
+        _preparedTextCache.take({.attributedString = attributedString, .paragraphAttributes = paragraphAttributes});
+    if (textStorage != nil) {
+      RNStartupAddTextReuse(1);
+      NSTextContainer *preparedContainer = textStorage.layoutManagers.firstObject.textContainers.firstObject;
+      if (!CGSizeEqualToSize(preparedContainer.size, layoutSize)) {
+        preparedContainer.size = layoutSize;
+      }
+    }
+  }
+  if (textStorage == nil) {
+    textStorage = [self
+        _textStorageAndLayoutManagerWithAttributesString:[self _nsAttributedStringFromAttributedString:attributedString]
+                                     paragraphAttributes:paragraphAttributes
+                                                    size:layoutSize];
+  }
   NSLayoutManager *layoutManager = textStorage.layoutManagers.firstObject;
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
 

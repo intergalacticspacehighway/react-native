@@ -7,6 +7,14 @@
 
 #include "UIManager.h"
 
+// Startup benchmark marks (bench only): the app defines RNStartupMark; without it, nothing happens.
+extern "C" __attribute__((weak)) void RNStartupMark(const char *name);
+#define RN_STARTUP_MARK(n) \
+  do {                     \
+    if (RNStartupMark)     \
+      RNStartupMark(n);    \
+  } while (0)
+
 #include <cxxreact/JSExecutor.h>
 #include <cxxreact/TraceSection.h>
 #include <react/debug/react_native_assert.h>
@@ -16,6 +24,8 @@
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/ShadowNodeFragment.h>
 #include <react/renderer/leakchecker/LeakChecker.h>
+#include <ReactCommon/RuntimeExecutorSyncUIThreadUtils.h>
+#include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/uimanager/AppRegistryBinding.h>
 #include <react/renderer/uimanager/UIManagerBinding.h>
 #include <react/renderer/uimanager/UIManagerCommitHook.h>
@@ -39,6 +49,19 @@ std::unique_ptr<facebook::react::LeakChecker> constructLeakCheckerIfNeeded(
 } // namespace
 
 namespace facebook::react {
+
+const char BufferedRuntimeExecutorKey[] = "BufferedRuntimeExecutor";
+
+namespace {
+// The executor that runs work after the bundle, or `fallback` without one.
+RuntimeExecutor afterBundleExecutor(
+    const std::shared_ptr<const ContextContainer>& contextContainer,
+    const RuntimeExecutor& fallback) {
+  auto buffered =
+      contextContainer->find<RuntimeExecutor>(BufferedRuntimeExecutorKey);
+  return buffered.has_value() ? buffered.value() : fallback;
+}
+} // namespace
 
 // Explicitly define destructors here, as they have to exist in order to act as
 // a "key function" for the ShadowNodeWrapper class -- this allows for RTTI to
@@ -207,6 +230,7 @@ void UIManager::completeSurface(
         rootChildren,
     ShadowTree::CommitOptions commitOptions) {
   TraceSection s("UIManager::completeSurface", "surfaceId", surfaceId);
+  RN_STARTUP_MARK("renderDone");
 
   ShadowTree::CommitStatus result;
 
@@ -223,6 +247,7 @@ void UIManager::completeSurface(
         commitOptions);
   });
 
+  RN_STARTUP_MARK("jsCommit");
   if (result == ShadowTree::CommitStatus::Succeeded) {
     // It's safe to update the visible revision of the shadow tree immediately
     // after we commit a specific one.
@@ -249,7 +274,8 @@ void UIManager::startSurface(
     ShadowTree::Unique&& shadowTree,
     std::string moduleName,
     folly::dynamic props,
-    DisplayMode displayMode) const noexcept {
+    DisplayMode displayMode,
+    bool runApplication) const noexcept {
   TraceSection s("UIManager::startSurface");
 
   auto surfaceId = shadowTree->getSurfaceId();
@@ -262,14 +288,94 @@ void UIManager::startSurface(
         }
       });
 
-  runtimeExecutor_([surfaceId,
+  if (!runApplication) {
+    return;
+  }
+
+  // Through the buffered executor: a surface can be started before the bundle
+  // has run, and `runApplication` needs the bundle.
+  afterBundleExecutor(contextContainer_, runtimeExecutor_)([surfaceId,
                     moduleName = std::move(moduleName),
                     props = std::move(props),
                     displayMode](jsi::Runtime& runtime) {
     TraceSection s("UIManager::startSurface::onRuntime");
+    RN_STARTUP_MARK("runAppStart");
     AppRegistryBinding::startSurface(
         runtime, surfaceId, moduleName, props, displayMode);
+    RN_STARTUP_MARK("runAppEnd");
   });
+}
+
+void UIManager::runSurfaceApplicationSynchronously(
+    SurfaceId surfaceId,
+    const std::string& moduleName,
+    const folly::dynamic& props,
+    DisplayMode displayMode) const {
+  TraceSection s("UIManager::runSurfaceApplicationSynchronously");
+
+  auto weakRuntimeScheduler =
+      contextContainer_->find<std::weak_ptr<RuntimeScheduler>>(
+          RuntimeSchedulerKey);
+  auto runtimeScheduler = weakRuntimeScheduler.has_value()
+      ? weakRuntimeScheduler.value().lock()
+      : nullptr;
+  if (!runtimeScheduler) {
+    // No way to run synchronously: fall back to the asynchronous start.
+    afterBundleExecutor(contextContainer_, runtimeExecutor_)([=](jsi::Runtime& runtime) {
+      AppRegistryBinding::startSurface(
+          runtime, surfaceId, moduleName, props, displayMode);
+    });
+    return;
+  }
+
+  {
+    // The buffered executor runs work only after the JavaScript bundle, so
+    // this returns once the bundle has run. While it waits, the main
+    // thread still runs the UI tasks that the JavaScript thread sends it.
+    TraceSection s2("UIManager::runSurfaceApplicationSynchronously::waitForBundle");
+    executeSynchronouslyOnSameThread_CAN_DEADLOCK(
+        afterBundleExecutor(contextContainer_, runtimeExecutor_),
+        [](jsi::Runtime& /*runtime*/) {});
+  }
+
+  runtimeScheduler->executeNowOnTheSameThreadAndFlushWork(
+      [&](jsi::Runtime& runtime) {
+        TraceSection s3("UIManager::runSurfaceApplicationSynchronously::run");
+        AppRegistryBinding::startSurface(
+            runtime, surfaceId, moduleName, props, displayMode);
+      });
+}
+
+void UIManager::waitForPendingRenderingSynchronously() const {
+  TraceSection s("UIManager::waitForPendingRenderingSynchronously");
+  auto weakRuntimeScheduler =
+      contextContainer_->find<std::weak_ptr<RuntimeScheduler>>(
+          RuntimeSchedulerKey);
+  auto runtimeScheduler = weakRuntimeScheduler.has_value()
+      ? weakRuntimeScheduler.value().lock()
+      : nullptr;
+  if (!runtimeScheduler) {
+    return;
+  }
+  // The buffered executor runs the work after the bundle and after the work
+  // queued before it (`runApplication`). It then queues a low
+  // priority task, which runs after the React render (normal priority) and
+  // its rendering update.
+  RuntimeExecutor afterPendingWork =
+      [runtimeExecutor = afterBundleExecutor(contextContainer_, runtimeExecutor_),
+       runtimeScheduler](
+          std::function<void(jsi::Runtime & runtime)>&& callback) {
+        runtimeExecutor([runtimeScheduler, callback = std::move(callback)](
+                            jsi::Runtime& /*runtime*/) mutable {
+          runtimeScheduler->scheduleTask(
+              SchedulerPriority::LowPriority,
+              [callback = std::move(callback)](jsi::Runtime& runtime) {
+                callback(runtime);
+              });
+        });
+      };
+  executeSynchronouslyOnSameThread_CAN_DEADLOCK(
+      afterPendingWork, [](jsi::Runtime& /*runtime*/) {});
 }
 
 void UIManager::startEmptySurface(

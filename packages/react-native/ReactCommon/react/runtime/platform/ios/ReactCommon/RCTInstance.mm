@@ -7,6 +7,14 @@
 
 #import "RCTInstance.h"
 
+// Startup benchmark marks (bench only): the app defines RNStartupMark; without it, nothing happens.
+extern "C" __attribute__((weak)) void RNStartupMark(const char *name);
+#define RN_STARTUP_MARK(n) \
+  do {                     \
+    if (RNStartupMark)     \
+      RNStartupMark(n);    \
+  } while (0)
+
 #import <memory>
 
 #import <FBReactNativeSpec/FBReactNativeSpec.h>
@@ -41,6 +49,7 @@
 #import <jsireact/JSIExecutor.h>
 #import <react/featureflags/ReactNativeFeatureFlags.h>
 #import <react/renderer/core/EventEmitterListener.h>
+#import <react/renderer/uimanager/UIManager.h>
 #import <react/runtime/ReactInstance.h>
 #import <react/utils/ContextContainer.h>
 #import <react/utils/ManagedObjectWrapper.h>
@@ -319,6 +328,7 @@ using namespace facebook::react;
 
 - (void)_start
 {
+  RN_STARTUP_MARK("hostStart");
   // Set up timers
   auto objCTimerRegistry = std::make_unique<ObjCTimerRegistry>();
   auto timing = objCTimerRegistry->timing;
@@ -333,8 +343,10 @@ using namespace facebook::react;
   };
 
   // Create the React Instance
+  auto jsRuntime = _jsRuntimeFactory->createJSRuntime(_jsThreadManager.jsMessageThread);
+  RN_STARTUP_MARK("runtimeCreated");
   _reactInstance = std::make_unique<ReactInstance>(
-      _jsRuntimeFactory->createJSRuntime(_jsThreadManager.jsMessageThread),
+      std::move(jsRuntime),
       _jsThreadManager.jsMessageThread,
       timerManager,
       onJsError,
@@ -407,11 +419,19 @@ using namespace facebook::react;
     for (NSString *moduleName in modulesRequiringMainQueueSetup) {
       [self->_bridgeModuleDecorator.moduleRegistry moduleForName:[moduleName UTF8String]];
     }
+    // Every bundle reads these core modules while it loads, and they set up on the main queue.
+    // Created here, the JavaScript thread does not have to wait for the main thread to be free
+    // (during app launch, UIKit keeps the main thread busy for many milliseconds).
+    for (const char *moduleName : {"PlatformConstants", "DeviceInfo"}) {
+      [self->_bridgeModuleDecorator.moduleRegistry moduleForName:moduleName];
+    }
 
     RCTScreenSize();
     RCTScreenScale();
-    RCTSwitchSize();
+    // Not here: creating a UISwitch is slow, and most apps never render a Switch.
+    // IOSSwitchShadowNode calls RCTSwitchSize() when it first measures a Switch.
 
+    RN_STARTUP_MARK("mainModulesDone");
     dispatch_semaphore_signal(moduleSetupComplete);
   });
 
@@ -435,6 +455,8 @@ using namespace facebook::react;
   }
   contextContainer->insert("RCTBridgeModuleDecorator", facebook::react::wrapManagedObject(_bridgeModuleDecorator));
   contextContainer->insert(RuntimeSchedulerKey, std::weak_ptr<RuntimeScheduler>(_reactInstance->getRuntimeScheduler()));
+  // Runs work only after the JavaScript bundle has run. UIManager uses it to start surfaces.
+  contextContainer->insert(BufferedRuntimeExecutorKey, bufferedRuntimeExecutor);
   contextContainer->insert("RCTBridgeProxy", facebook::react::wrapManagedObject(bridgeProxy));
 
   _surfacePresenter = [[RCTSurfacePresenter alloc]
@@ -464,6 +486,7 @@ using namespace facebook::react;
       return;
     }
 
+    RN_STARTUP_MARK("jsInit");
     [strongSelf->_turboModuleManager installJSBindings:runtime];
     facebook::react::bindNativeLogger(runtime, [](const std::string &message, unsigned int logLevel) {
       _RCTLogJavaScriptInternal(static_cast<RCTLogLevel>(logLevel), [NSString stringWithUTF8String:message.c_str()]);
@@ -583,6 +606,7 @@ using namespace facebook::react;
           [strongSelf handleBundleLoadingError:error];
           return;
         }
+        RN_STARTUP_MARK("bundleRead");
         RCTDevSettings *const devSettings =
             (RCTDevSettings *)[strongSelf->_turboModuleManager moduleForName:"DevSettings"];
         [strongSelf _loadScriptFromSource:source];
@@ -627,9 +651,11 @@ using namespace facebook::react;
   const auto *url = deriveSourceURL(source.url).UTF8String;
 
   auto beforeLoad = [waitUntilModuleSetupComplete = self->_waitUntilModuleSetupComplete](jsi::Runtime &_) {
+    RN_STARTUP_MARK("beforeLoad");
     if (waitUntilModuleSetupComplete) {
       waitUntilModuleSetupComplete();
     }
+    RN_STARTUP_MARK("modulesReady");
   };
   __weak __typeof(self) weakSelf = self;
   auto afterLoad = [weakSelf](jsi::Runtime &) {

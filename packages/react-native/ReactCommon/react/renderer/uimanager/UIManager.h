@@ -43,6 +43,13 @@ class UIManagerBinding;
 class UIManagerCommitHook;
 class UIManagerMountHook;
 
+/*
+ * Context container key for a RuntimeExecutor that runs work only after the
+ * JavaScript bundle has run (the React instance's buffered runtime executor).
+ * When it is present, UIManager starts surfaces through it.
+ */
+extern const char BufferedRuntimeExecutorKey[];
+
 class UIManager final : public ShadowTreeDelegate {
  public:
   UIManager(const RuntimeExecutor &runtimeExecutor, std::shared_ptr<const ContextContainer> contextContainer);
@@ -124,7 +131,29 @@ class UIManager final : public ShadowTreeDelegate {
       ShadowTree::Unique &&shadowTree,
       std::string moduleName,
       folly::dynamic props,
-      DisplayMode displayMode) const noexcept;
+      DisplayMode displayMode,
+      bool runApplication = true) const noexcept;
+
+  /*
+   * Runs the surface's application on the calling thread: waits until the
+   * JavaScript bundle is loaded, then calls `runApplication` and runs the
+   * React work it queues, including the commit and its mount. Pair it with
+   * `startSurface(..., runApplication = false)`.
+   * Must be called on the main thread, without holding surface locks.
+   */
+  void runSurfaceApplicationSynchronously(
+      SurfaceId surfaceId,
+      const std::string &moduleName,
+      const folly::dynamic &props,
+      DisplayMode displayMode) const;
+
+  /*
+   * Blocks the calling (main) thread until the JavaScript thread has run
+   * everything that is queued now, including the React render that
+   * `runApplication` scheduled, and its rendering update. While it waits, the
+   * main thread still runs the UI tasks that the JavaScript thread sends it.
+   */
+  void waitForPendingRenderingSynchronously() const;
 
   void startEmptySurface(ShadowTree::Unique &&shadowTree) const noexcept;
 

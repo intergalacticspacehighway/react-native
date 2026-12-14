@@ -7,6 +7,14 @@
 
 #include "ReactInstance.h"
 
+// Startup benchmark marks (bench only): the app defines RNStartupMark; without it, nothing happens.
+extern "C" __attribute__((weak)) void RNStartupMark(const char *name);
+#define RN_STARTUP_MARK(n) \
+  do {                     \
+    if (RNStartupMark)     \
+      RNStartupMark(n);    \
+  } while (0)
+
 #include <ReactCommon/RuntimeExecutor.h>
 #include <cxxreact/JSBigString.h>
 #include <cxxreact/ReactMarker.h>
@@ -281,7 +289,9 @@ void ReactInstance::loadScript(
           hermesAPI->evaluateSHUnit(shUnitCreator);
         } else {
           LOG(WARNING) << "ReactInstance: evaluateJavaScript() with JS bundle";
+          RN_STARTUP_MARK("evalStart");
           runtime.evaluateJavaScript(buffer, sourceURL);
+          RN_STARTUP_MARK("evalEnd");
         }
 
         /**

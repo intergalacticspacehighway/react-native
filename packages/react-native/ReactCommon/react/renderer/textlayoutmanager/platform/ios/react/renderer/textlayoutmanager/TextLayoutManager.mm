@@ -6,6 +6,11 @@
  */
 
 #import "TextLayoutManager.h"
+
+#import <QuartzCore/QuartzCore.h>
+
+// Startup benchmark (bench only): the app defines RNStartupAdd; without it, nothing happens.
+extern "C" __attribute__((weak)) void RNStartupAdd(const char *name, double value);
 #import "RCTTextLayoutManager.h"
 
 #import <optional>
@@ -64,10 +69,16 @@ TextMeasurement TextLayoutManager::measure(
               telemetry->willMeasureText();
             }
 
+            double t0 = RNStartupAdd ? CACurrentMediaTime() : 0;
             auto measurement = [textLayoutManager measureAttributedString:attributedString
                                                       paragraphAttributes:paragraphAttributes
                                                             layoutContext:layoutContext
                                                         layoutConstraints:layoutConstraints];
+            if (RNStartupAdd) {
+              RNStartupAdd([NSThread isMainThread] ? "text.measureMsMain" : "text.measureMs",
+                           (CACurrentMediaTime() - t0) * 1000);
+              RNStartupAdd([NSThread isMainThread] ? "text.measureCountMain" : "text.measureCount", 1);
+            }
 
             if (telemetry) {
               telemetry->didMeasureText();

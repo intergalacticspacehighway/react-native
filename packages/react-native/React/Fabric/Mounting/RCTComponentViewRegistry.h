@@ -50,6 +50,11 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (nullable UIView<RCTComponentViewProtocol> *)findComponentViewWithTag:(facebook::react::Tag)tag;
 
+/**
+ * Creates a component view now and keeps it in the recycle pool, so that a later mount can use it.
+ */
+- (nullable UIView *)preallocateComponentViewWithComponentHandle:(facebook::react::ComponentHandle)componentHandle;
+
 @end
 
 NS_ASSUME_NONNULL_END

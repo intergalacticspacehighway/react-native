@@ -214,6 +214,11 @@ ShadowTreeRevision MountingCoordinator::getBaseRevision() const {
   return baseRevision_;
 }
 
+std::optional<ShadowTreeRevision> MountingCoordinator::getLastRevision() const {
+  std::scoped_lock lock(mutex_);
+  return lastRevision_;
+}
+
 void MountingCoordinator::setMountingOverrideDelegate(
     std::weak_ptr<const MountingOverrideDelegate> delegate) const {
   std::scoped_lock lock(mutex_);

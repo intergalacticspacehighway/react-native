@@ -67,6 +67,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)synchronouslyUpdateViewOnUIThread:(ReactTag)reactTag
                              changedProps:(folly::dynamic)props
                       componentDescriptor:(const facebook::react::ComponentDescriptor &)componentDescriptor;
+/**
+ * Main thread only. Creates the component views that the first large mount of the last launch needed, while
+ * `keepGoing` returns YES. The next mount takes them from the recycle pool.
+ */
+- (void)preallocateViewsWhile:(BOOL (^)(void))keepGoing inWindow:(nullable UIWindow *)window;
+
 @end
 
 NS_ASSUME_NONNULL_END

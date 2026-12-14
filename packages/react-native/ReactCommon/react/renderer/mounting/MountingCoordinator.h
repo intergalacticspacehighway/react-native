@@ -99,6 +99,11 @@ class MountingCoordinator final {
   ShadowTreeRevision getBaseRevision() const;
 
   /*
+   * The last pushed revision that is not mounted yet, if any. Thread-safe.
+   */
+  std::optional<ShadowTreeRevision> getLastRevision() const;
+
+  /*
    * Methods from this section are meant to be used by
    * `MountingOverrideDelegate` only.
    */

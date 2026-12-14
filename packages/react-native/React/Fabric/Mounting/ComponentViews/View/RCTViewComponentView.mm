@@ -6,6 +6,11 @@
  */
 
 #import "RCTViewComponentView.h"
+
+#import <QuartzCore/QuartzCore.h>
+
+// Startup benchmark (bench only): the app defines RNStartupAdd; without it, nothing happens.
+extern "C" __attribute__((weak)) void RNStartupAdd(const char *name, double value);
 #import <React/RCTSurfaceHostingProxyRootView.h>
 
 #import <CoreGraphics/CoreGraphics.h>
@@ -206,7 +211,12 @@ static BOOL RCTLayerTransformCollapsesAxis(CALayer *layer)
   [super traitCollectionDidChange:previousTraitCollection];
 
   if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previousTraitCollection]) {
+    double t0 = RNStartupAdd ? CACurrentMediaTime() : 0;
     [self invalidateLayer];
+    if (RNStartupAdd) {
+      RNStartupAdd("trait.invalidateMs", (CACurrentMediaTime() - t0) * 1000);
+      RNStartupAdd("trait.invalidateCount", 1);
+    }
   }
 }
 

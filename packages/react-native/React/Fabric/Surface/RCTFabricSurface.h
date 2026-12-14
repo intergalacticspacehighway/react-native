@@ -109,11 +109,31 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (BOOL)synchronouslyWaitFor:(NSTimeInterval)timeout;
 
+/**
+ * Starts the Surface and renders and mounts its first frame on the main thread,
+ * before returning. Blocks until the JavaScript bundle is loaded. Call it on the
+ * main thread, before the window is shown, so that the first frame has content.
+ */
+- (void)startSynchronously;
+
+/**
+ * After `start`: blocks the main thread until the JavaScript thread has rendered and committed
+ * the application, then mounts the result. Call it on the main thread right before the first
+ * frame is committed, so the JavaScript thread renders while the main thread does other work.
+ */
+- (void)mountFirstRenderSynchronously;
+
 @end
 
 @interface RCTFabricSurface (Internal)
 
 - (const facebook::react::SurfaceHandler &)surfaceHandler;
+
+/**
+ * Main thread only. Adds the root component view of a started surface to the surface view, if not done yet.
+ * The surface can start on any thread; this runs before its first mount.
+ */
+- (void)attachRootViewIfNeeded;
 
 @end
 

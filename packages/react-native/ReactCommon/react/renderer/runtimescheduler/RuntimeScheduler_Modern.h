@@ -64,6 +64,7 @@ class RuntimeScheduler_Modern final : public RuntimeSchedulerBase {
    * component.
    */
   void executeNowOnTheSameThread(RawCallback &&callback) override;
+  void executeNowOnTheSameThreadAndFlushWork(RawCallback &&callback) override;
 
   /*
    * Adds a JavaScript callback to the priority queue with the given priority.

@@ -34,7 +34,7 @@ Status SurfaceHandler::getStatus() const noexcept {
   return link_.status;
 }
 
-void SurfaceHandler::start() const noexcept {
+void SurfaceHandler::startImpl(bool runApplication) const noexcept {
   TraceSection s("SurfaceHandler::start");
   std::unique_lock lock(linkMutex_);
   react_native_assert(
@@ -66,7 +66,8 @@ void SurfaceHandler::start() const noexcept {
         std::move(shadowTree),
         std::move(parameters.moduleName),
         std::move(parameters.props),
-        parameters_.displayMode);
+        parameters_.displayMode,
+        runApplication);
   } else {
     link_.uiManager->startEmptySurface(std::move(shadowTree));
   }
@@ -74,6 +75,48 @@ void SurfaceHandler::start() const noexcept {
   link_.status = Status::Running;
 
   applyDisplayMode(parameters.displayMode);
+}
+
+void SurfaceHandler::start() const noexcept {
+  startImpl(/* runApplication */ true);
+}
+
+void SurfaceHandler::startWithoutRunningApplication() const noexcept {
+  startImpl(/* runApplication */ false);
+}
+
+void SurfaceHandler::waitForPendingRenderingSynchronously() const {
+  const UIManager* uiManager = nullptr;
+  {
+    std::shared_lock lock(linkMutex_);
+    if (link_.status != Status::Running) {
+      return;
+    }
+    uiManager = link_.uiManager;
+  }
+  uiManager->waitForPendingRenderingSynchronously();
+}
+
+void SurfaceHandler::runApplicationSynchronously() const {
+  TraceSection s("SurfaceHandler::runApplicationSynchronously");
+  // Copy what is needed, then release the locks: the JavaScript thread may
+  // need them while this thread waits for the bundle.
+  const UIManager* uiManager = nullptr;
+  auto parameters = Parameters{};
+  {
+    std::shared_lock lock(linkMutex_);
+    if (link_.status != Status::Running || parameters_.moduleName.empty()) {
+      return;
+    }
+    uiManager = link_.uiManager;
+    std::shared_lock parametersLock(parametersMutex_);
+    parameters = parameters_;
+  }
+  uiManager->runSurfaceApplicationSynchronously(
+      parameters.surfaceId,
+      parameters.moduleName,
+      parameters.props,
+      parameters.displayMode);
 }
 
 void SurfaceHandler::stop() const noexcept {

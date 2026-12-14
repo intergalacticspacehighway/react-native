@@ -216,6 +216,17 @@ static Class<RCTComponentViewProtocol> RCTComponentViewClassWithName(const char 
   }
 }
 
+- (facebook::react::ComponentHandle)componentHandleForName:(const char *)name
+{
+  std::shared_lock lock(_mutex);
+  for (const auto &entry : _componentViewClasses) {
+    if (std::strcmp(reinterpret_cast<const char *>(entry.first), name) == 0) {
+      return entry.first;
+    }
+  }
+  return 0;
+}
+
 - (RCTComponentViewDescriptor)createComponentViewWithComponentHandle:(facebook::react::ComponentHandle)componentHandle
 {
   RCTAssertMainQueue();

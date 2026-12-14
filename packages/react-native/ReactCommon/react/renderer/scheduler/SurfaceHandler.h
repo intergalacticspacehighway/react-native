@@ -96,6 +96,26 @@ class SurfaceHandler {
   void stop() const noexcept;
 
   /*
+   * Synchronous start, in two steps, so that a caller can hold its own lock
+   * for the first step only:
+   * 1. `startWithoutRunningApplication()`: like `start()`, but does not
+   *    schedule `runApplication` on the JavaScript thread.
+   * 2. `runApplicationSynchronously()`: on the main thread, waits until the
+   *    JavaScript bundle is loaded, then renders and mounts the first frame
+   *    on this thread. Must not be called while holding locks that the
+   *    JavaScript thread may need.
+   */
+  void startWithoutRunningApplication() const noexcept;
+  void runApplicationSynchronously() const;
+
+  /*
+   * After `start()`: blocks the calling (main) thread until the JavaScript
+   * thread has rendered and committed the work queued so far. See
+   * `UIManager::waitForPendingRenderingSynchronously`.
+   */
+  void waitForPendingRenderingSynchronously() const;
+
+  /*
    * Sets (and gets) the running mode.
    * The running mode can be changed anytime (even for `Unregistered` surface).
    */
@@ -148,6 +168,8 @@ class SurfaceHandler {
    * Must be called by `Scheduler` during registration process.
    */
   void setUIManager(const UIManager *uiManager) const noexcept;
+
+  void startImpl(bool runApplication) const noexcept;
 
   void applyDisplayMode(DisplayMode displayMode) const;
 

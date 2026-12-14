@@ -455,6 +455,10 @@ class ReactRevisionMergeRunLoopObserverDelegate final : public RunLoopObserver::
 {
   RCTAssertMainQueue();
 
+  // A surface can start on another thread and queue its root view attach on the main queue; a commit on
+  // the main thread can mount before that block runs. Attach now: mount instructions need the root view.
+  [[_surfaceRegistry surfaceForRootTag:rootTag] attachRootViewIfNeeded];
+
   NSArray<id<RCTSurfacePresenterObserver>> *observersCopy;
   {
     std::shared_lock lock(_observerListMutex);

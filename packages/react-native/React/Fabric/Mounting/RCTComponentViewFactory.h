@@ -54,6 +54,11 @@ void RCTInstallNativeComponentRegistryBinding(facebook::jsi::Runtime &runtime);
 - (RCTComponentViewDescriptor)createComponentViewWithComponentHandle:(facebook::react::ComponentHandle)componentHandle;
 
 /**
+ * The handle of a registered component with this name, or 0. A component handle points to the component name.
+ */
+- (facebook::react::ComponentHandle)componentHandleForName:(const char *)name;
+
+/**
  * Creates *managed* `ComponentDescriptorRegistry`. After creation, the object continues to store a weak pointer to the
  * registry and update it accordingly to the changes in the object.
  */

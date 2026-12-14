@@ -41,6 +41,7 @@ class RuntimeSchedulerBase : public facebook::hermes::IEventLoopControl {
 
   virtual void scheduleWork(RawCallback &&callback) noexcept = 0;
   virtual void executeNowOnTheSameThread(RawCallback &&callback) = 0;
+  virtual void executeNowOnTheSameThreadAndFlushWork(RawCallback &&callback) = 0;
   virtual std::shared_ptr<Task> scheduleTask(SchedulerPriority priority, jsi::Function &&callback) noexcept = 0;
   virtual std::shared_ptr<Task> scheduleTask(SchedulerPriority priority, RawCallback &&callback) noexcept = 0;
   virtual std::shared_ptr<Task> scheduleIdleTask(
@@ -101,6 +102,14 @@ class RuntimeScheduler final : public RuntimeSchedulerBase {
    * component.
    */
   void executeNowOnTheSameThread(RawCallback &&callback) override;
+
+  /*
+   * Like `executeNowOnTheSameThread`, but after `callback` it also runs, on
+   * the caller's thread, every task that is already queued or that the
+   * callback queues (idle tasks excluded), with their rendering updates.
+   * Used to render and mount a surface synchronously.
+   */
+  void executeNowOnTheSameThreadAndFlushWork(RawCallback &&callback) override;
 
   /*
    * Adds a JavaScript callback to priority queue with given priority.

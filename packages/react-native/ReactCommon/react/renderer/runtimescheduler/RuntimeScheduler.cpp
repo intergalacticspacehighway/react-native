@@ -117,6 +117,12 @@ void RuntimeScheduler::executeNowOnTheSameThread(RawCallback&& callback) {
   return runtimeSchedulerImpl_->executeNowOnTheSameThread(std::move(callback));
 }
 
+void RuntimeScheduler::executeNowOnTheSameThreadAndFlushWork(
+    RawCallback&& callback) {
+  return runtimeSchedulerImpl_->executeNowOnTheSameThreadAndFlushWork(
+      std::move(callback));
+}
+
 void RuntimeScheduler::callExpiredTasks(jsi::Runtime& runtime) {
   return runtimeSchedulerImpl_->callExpiredTasks(runtime);
 }

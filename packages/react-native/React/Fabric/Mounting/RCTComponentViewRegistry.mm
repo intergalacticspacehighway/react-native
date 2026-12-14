@@ -119,6 +119,18 @@ const NSInteger RCTComponentViewRegistryRecyclePoolMaxSize = 1024;
   recycledViews.push_back(componentViewDescriptor);
 }
 
+- (nullable UIView *)preallocateComponentViewWithComponentHandle:(ComponentHandle)componentHandle
+{
+  RCTAssertMainQueue();
+  auto &recycledViews = _recyclePool[componentHandle];
+  if (recycledViews.size() >= RCTComponentViewRegistryRecyclePoolMaxSize) {
+    return nil;
+  }
+  auto componentViewDescriptor = [self.componentViewFactory createComponentViewWithComponentHandle:componentHandle];
+  recycledViews.push_back(componentViewDescriptor);
+  return componentViewDescriptor.view;
+}
+
 - (void)handleApplicationDidReceiveMemoryWarningNotification
 {
   _recyclePool.clear();
