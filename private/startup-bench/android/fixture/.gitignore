@@ -1,0 +1,13 @@
+ios/.xcode.env*
+ios/Pods/
+ios/Podfile.lock
+ios/Startup.xcodeproj/
+ios/Startup.xcworkspace/
+ios/BareRN/Info.plist
+ios/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+**/build/
+**/.cxx/
+ios/PrivacyInfo.xcprivacy

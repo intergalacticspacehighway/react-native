@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="org.reactjs.startup.bare" />
+        <package android:name="org.reactjs.startup.compose" />
+    </queries>
+    <application />
+</manifest>

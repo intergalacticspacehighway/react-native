@@ -1,0 +1,13 @@
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:appComponentFactory=".EarlyLoader" tools:replace="android:appComponentFactory"
+        android:name=".FastApplication" android:theme="${startupTheme}">
+        <meta-data tools:replace="android:value" android:name="com.facebook.soloader.enabled" android:value="true" />
+        <profileable android:shell="true" />
+        <activity android:name=".FastActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

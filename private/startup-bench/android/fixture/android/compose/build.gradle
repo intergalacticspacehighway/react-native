@@ -1,0 +1,23 @@
+/*
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+apply plugin: "org.jetbrains.kotlin.plugin.compose"
+
+android {
+    namespace "org.reactjs.startup.compose"
+    buildFeatures { compose true; buildConfig true }
+    defaultConfig {
+        def screen = providers.gradleProperty("screen").getOrElse("hello")
+        applicationIdSuffix(screen == "shop" ? ".shop" : "")
+        buildConfigField "boolean", "SHOP", (screen == "shop").toString()
+    }
+}
+dependencies {
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.compose.foundation:foundation:1.11.4")
+}
+android.sourceSets.main.java.srcDir('../shared')

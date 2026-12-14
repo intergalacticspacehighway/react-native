@@ -1,0 +1,13 @@
+{
+  "name": "rn-startup-fixture",
+  "private": true,
+  "dependencies": {
+    "react": "19.3.0",
+    "react-native": "0.89.0",
+    "@react-native/babel-preset": "0.89.0",
+    "@react-native/metro-config": "0.89.0",
+    "@react-native-community/cli": "20.2.0",
+    "@react-native-community/cli-platform-ios": "20.2.0",
+    "@react-native-community/cli-platform-android": "20.2.0"
+  }
+}

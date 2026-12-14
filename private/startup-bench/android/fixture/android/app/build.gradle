@@ -1,0 +1,132 @@
+/*
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+apply plugin: "com.facebook.react"
+
+def startup = providers.gradleProperty("startupVariant").getOrElse("baseline")
+def workerIndex = startup in ["coreWorker13", "coreWorkerReact13"]
+def withDeps = workerIndex || startup in ["coreDeps", "coreDeps13"]
+def useSoLoader13 = workerIndex || startup in ["corePreload13", "coreDeps13"]
+def linked = startup in ["linked", "light"]
+def flat = startup == "flat" || linked
+def overlap = startup in ["overlap", "extracted"] || flat
+def lean = startup in ["lean", "firstFrame"] || overlap
+def prerender = startup == "prerender" || lean
+def directLoad = startup == "direct" || prerender
+
+def screen = providers.gradleProperty("screen").getOrElse("hello")
+def appSuffix = providers.gradleProperty("appSuffix").getOrElse("")
+
+android {
+    namespace "org.reactjs.startup.bare"
+    if (startup == "extracted") {
+        packagingOptions.jniLibs.useLegacyPackaging = true
+    }
+    defaultConfig {
+        applicationIdSuffix((screen == "shop" ? ".shop" : "") + (appSuffix ? "." + appSuffix : ""))
+        if (providers.gradleProperty("startupSplit").orNull == "true") {
+            applicationIdSuffix ".split"
+            versionCode 1
+        }
+        manifestPlaceholders = [startupTheme: startup == "light" ?
+                "@android:style/Theme.Light.NoTitleBar" :
+                "@android:style/Theme.Material.Light.NoActionBar"]
+        buildConfigField "boolean", "LINKED", linked.toString()
+        buildConfigField "boolean", "FLAT", flat.toString()
+        buildConfigField "boolean", "OVERLAP", overlap.toString()
+        buildConfigField "boolean", "PRERENDER", prerender.toString()
+        buildConfigField "boolean", "DIRECT_LOAD", directLoad.toString()
+        buildConfigField "boolean", "WAIT_FOR_CONTENT", (startup in ["content", "firstFrame", "preloadContent", "warmContent"]).toString()
+        buildConfigField "boolean", "WARM_LIBRARY", (startup in ["warmLibrary", "warmContent", "activityLoad"]).toString()
+        buildConfigField "boolean", "GRAPH", (startup in ["factoryGraph", "fragmentGraph"]).toString()
+        buildConfigField "boolean", "PRELINK_SOLOADER", (startup in ["factoryGraph", "fragmentGraph", "prelinkSoLoader", "fragmentOverlap", "fragmentEngine", "appCompatEngine"]).toString()
+        buildConfigField "boolean", "WARM_ENGINE", (startup in ["fragmentEngine", "appCompatEngine"]).toString()
+        buildConfigField "boolean", "PRELINK", (startup == "prelink").toString()
+        buildConfigField "boolean", "ACTIVITY_LOAD", (startup in ["activityLoad", "fragmentOverlap", "fragmentEngine", "appCompatEngine"]).toString()
+        buildConfigField "boolean", "SYSTEM_LINKER", (startup == "systemLinker").toString()
+        buildConfigField "boolean", "PRELOAD_REACT", (startup in ["preload", "preloadContent", "warmContent"]).toString()
+        buildConfigField "boolean", "PARALLEL_REACT", (startup == "parallel").toString()
+    }
+}
+react {
+    cliFile = file("../../node_modules/react-native/scripts/bundle.js")
+    entryFile = file(screen == "shop" ? "../../shop.js" : "../../index.js")
+    autolinkLibrariesWithApp()
+}
+dependencies {
+    if (useSoLoader13) {
+        implementation("com.facebook.soloader:soloader:0.13.0")
+    }
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.hermes:hermes-android")
+}
+android.sourceSets.main.java.srcDir('../shared')
+if (startup in ["content", "preloadContent", "warmContent"]) {
+    android.sourceSets.main.java.srcDir("src/content/java")
+} else {
+    android.sourceSets.main.java.srcDir("src/ordinary/java")
+}
+if (startup == "fast" || directLoad) {
+    def variant = directLoad ? "direct" : "fast"
+    android.sourceSets.main.manifest.srcFile("src/$variant/AndroidManifest.xml")
+    android.sourceSets.main.java.srcDir("src/fast/java")
+}
+if (lean) {
+    android.sourceSets.release.manifest.srcFile("src/lean/AndroidManifest.xml")
+}
+if (startup in ["systemLinker", "coreLinker"]) {
+    android.sourceSets.release.manifest.srcFile("src/systemLinker/AndroidManifest.xml")
+}
+if (startup in ["factory", "factoryGraph", "fragmentGraph"]) {
+    android.sourceSets.main.java.srcDir("src/factory/java")
+    android.sourceSets.release.manifest.srcFile("src/factory/AndroidManifest.xml")
+}
+
+if (startup in ["fragment", "fragmentOverlap", "fragmentEngine", "fragmentGraph"]) {
+    android.sourceSets.main.java.srcDir("src/fragment/java")
+    android.sourceSets.main.manifest.srcFile("src/fragment/AndroidManifest.xml")
+}
+if (withDeps || useSoLoader13 || startup in ["coreControl", "coreApplication", "coreLinker"]) {
+    android.sourceSets.main.java.srcDir(useSoLoader13 ? "src/loader13/java" : "src/loader12/java")
+    android.defaultConfig.buildConfigField "boolean", "PRELOAD_LIBRARIES", (startup != "coreControl").toString()
+    android.defaultConfig.buildConfigField "boolean", "CORE_DEPS", (withDeps && !workerIndex).toString()
+    android.defaultConfig.buildConfigField "boolean", "WORKER_INDEX", workerIndex.toString()
+    android.defaultConfig.buildConfigField "boolean", "PRELOAD_HERMES", (startup != "coreWorkerReact13").toString()
+    android.defaultConfig.buildConfigField "boolean", "CORE_LINKER", (startup == "coreLinker").toString()
+    android.sourceSets.main.java.srcDir("src/core/java")
+    android.sourceSets.main.manifest.srcFile("src/core/AndroidManifest.xml")
+}
+
+abstract class GenerateStartupDeps extends Exec {
+    @OutputDirectory abstract DirectoryProperty getAssetDirectory()
+}
+
+if (withDeps) {
+    def indexedAbis = providers.gradleProperty("reactNativeArchitectures").get()
+    android.defaultConfig.ndk.abiFilters.addAll(indexedAbis.split(",").toList())
+    androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+        def libs = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_NATIVE_LIBS.INSTANCE)
+        def generator = file("../../../native_deps.py")
+        def readelf = fileTree(android.ndkDirectory).matching {
+            include "toolchains/llvm/prebuilt/*/bin/llvm-readelf"
+        }.singleFile
+        def generate = tasks.register("generateStartupDeps", GenerateStartupDeps) {
+            inputs.files(libs, generator, readelf)
+            inputs.property("indexedAbis", indexedAbis)
+            doFirst {
+                commandLine "python3", generator, readelf, libs.get().dir("lib").asFile,
+                        assetDirectory.get().file("native_deps.txt").asFile, indexedAbis
+            }
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(generate, { it.assetDirectory })
+    }
+}
+
+if (startup == "turbo") {
+    android.sourceSets.main.java.srcDir("src/turbo/java")
+    android.sourceSets.main.manifest.srcFile("src/turbo/AndroidManifest.xml")
+}

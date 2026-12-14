@@ -1,0 +1,62 @@
+{
+  "info" : {
+    "arguments" : [
+      "devicectl",
+      "device",
+      "process",
+      "launch",
+      "--device",
+      "00008130-001A034C1110001C",
+      "--terminate-existing",
+      "--environment-variables",
+      "{\"BENCH_LABEL\":\"asOld-10\",\"BENCH_RN_MODE\":\"async\",\"BENCH_OLD_START\":\"1\"}",
+      "--json-output",
+      "results/dev-ab2/l.json",
+      "dev.launchbench.rn"
+    ],
+    "commandType" : "devicectl.device.process.launch",
+    "environment" : {
+
+    },
+    "jsonVersion" : 5,
+    "outcome" : "success",
+    "version" : "651.32"
+  },
+  "result" : {
+    "deviceIdentifier" : "2A1DEDAF-5519-5C6C-B440-A6319299716B",
+    "launchOptions" : {
+      "activatedWhenStarted" : true,
+      "arguments" : [
+
+      ],
+      "environmentVariables" : {
+        "BENCH_LABEL" : "asOld-10",
+        "BENCH_OLD_START" : "1",
+        "BENCH_RN_MODE" : "async",
+        "TERM" : "vt100"
+      },
+      "platformSpecificOptions" : {
+
+      },
+      "startStopped" : false,
+      "terminateExistingInstances" : true,
+      "user" : {
+        "active" : true
+      }
+    },
+    "process" : {
+      "auditToken" : [
+        4294967295,
+        501,
+        501,
+        501,
+        501,
+        37895,
+        0,
+        105660
+      ],
+      "executable" : "file:///private/var/containers/Bundle/Application/C14B9A9E-FCC9-4469-A087-51205EDD8386/HelloWorld.app/HelloWorld",
+      "processIdentifier" : 37895
+    }
+  }
+}

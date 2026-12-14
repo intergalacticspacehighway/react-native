@@ -1,0 +1,19 @@
+/*
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+pluginManagement {
+    def localPlugin = providers.gradleProperty("startupVariant").orNull in ["corePreload13", "coreDeps13", "coreWorker13", "coreWorkerReact13"]
+    settings.ext.startupPlugin = localPlugin ? "../../../../packages/gradle-plugin" : "../node_modules/@react-native/gradle-plugin"
+    includeBuild(settings.ext.startupPlugin)
+}
+plugins { id("com.facebook.react.settings") }
+extensions.configure(com.facebook.react.ReactSettingsExtension) { settings ->
+    settings.autolinkLibrariesFromCommand(["node", "node_modules/react-native/cli.js", "config"])
+}
+rootProject.name = "Startup"
+include ":app", ":compose", ":benchmark"
+includeBuild(settings.ext.startupPlugin)
