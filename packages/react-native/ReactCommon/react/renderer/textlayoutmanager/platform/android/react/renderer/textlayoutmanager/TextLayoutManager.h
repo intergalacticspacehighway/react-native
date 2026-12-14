@@ -20,7 +20,10 @@
 #include <react/utils/SimpleThreadSafeCache.h>
 
 #include <fbjni/fbjni.h>
+#include <functional>
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 
 namespace facebook::react {
 
@@ -123,6 +126,33 @@ class TextLayoutManager {
   TextMeasureCache textMeasureCache_;
   LineMeasureCache lineMeasureCache_;
   SimpleThreadSafeCache<PreparedTextCacheKey, PreparedTextLayout, -1 /* Set dynamically*/> preparedTextCache_;
+
+  /*
+   * Layouts of text that fit within the maximum width they were prepared for,
+   * without wrapping. Keyed without constraints: Android builds the same
+   * layout for any other maximum width the text fits in.
+   */
+  struct FittingLayout {
+    PreparedTextLayout layout;
+    Size size;
+  };
+  PreparedTextLayout prepareConstrainedLayout(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      const TextLayoutContext &layoutContext,
+      const LayoutConstraints &layoutConstraints) const;
+  PreparedTextLayout withReactTagsOf(
+      const PreparedTextLayout &layout,
+      const AttributedString &layoutAttributedString,
+      const AttributedString &attributedString) const;
+  PreparedTextLayout findOrStoreFittingLayout(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      const TextLayoutContext &layoutContext,
+      const LayoutConstraints &layoutConstraints,
+      const std::function<PreparedTextLayout()> &prepare) const;
+  mutable std::mutex fittingLayoutsMutex_;
+  mutable std::unordered_map<PreparedTextCacheKey, FittingLayout> fittingLayouts_;
 };
 
 } // namespace facebook::react

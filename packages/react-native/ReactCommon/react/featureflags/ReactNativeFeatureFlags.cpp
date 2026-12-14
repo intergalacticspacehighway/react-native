@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<fefa483947602384bd254d00eec4d699>>
+ * @generated SignedSource<<29cdfa1c819396eaba8d87c441d55ec0>>
  */
 
 /**
@@ -206,6 +206,10 @@ bool ReactNativeFeatureFlags::enableModuleArgumentNSNullConversionIOS() {
   return getAccessor().enableModuleArgumentNSNullConversionIOS();
 }
 
+bool ReactNativeFeatureFlags::enableMountBeforeNextFrameAndroid() {
+  return getAccessor().enableMountBeforeNextFrameAndroid();
+}
+
 bool ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid() {
   return getAccessor().enableMountingCoordinatorPullModelAndroid();
 }
@@ -224,6 +228,14 @@ bool ReactNativeFeatureFlags::enablePreallocatedPropsDiffOnInsertAndroid() {
 
 bool ReactNativeFeatureFlags::enablePreparedTextLayout() {
   return getAccessor().enablePreparedTextLayout();
+}
+
+bool ReactNativeFeatureFlags::enableTextLayoutPrefetchAndroid() {
+  return getAccessor().enableTextLayoutPrefetchAndroid();
+}
+
+bool ReactNativeFeatureFlags::enablePreallocationBetweenFramesAndroid() {
+  return getAccessor().enablePreallocationBetweenFramesAndroid();
 }
 
 bool ReactNativeFeatureFlags::enablePropsUpdateReconciliationAndroid() {

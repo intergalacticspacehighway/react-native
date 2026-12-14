@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<26569f7cbc370133de7e8948ee2d4151>>
+ * @generated SignedSource<<6b8264c564b4a8314d3d76d06cea3945>>
  */
 
 /**
@@ -113,6 +113,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableModuleArgumentNSNullConversionIOS(): Boolean = false
 
+  override fun enableMountBeforeNextFrameAndroid(): Boolean = false
+
   override fun enableMountingCoordinatorPullModelAndroid(): Boolean = false
 
   override fun enableMutationObserverByDefault(): Boolean = false
@@ -122,6 +124,10 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean = false
 
   override fun enablePreparedTextLayout(): Boolean = true
+
+  override fun enableTextLayoutPrefetchAndroid(): Boolean = false
+
+  override fun enablePreallocationBetweenFramesAndroid(): Boolean = false
 
   override fun enablePropsUpdateReconciliationAndroid(): Boolean = false
 

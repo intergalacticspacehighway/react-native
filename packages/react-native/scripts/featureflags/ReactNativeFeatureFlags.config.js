@@ -533,6 +533,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableMountBeforeNextFrameAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-14',
+        description:
+          'Mounts the transactions that a commit queues on Android as soon as the UI thread is free, instead of at the next frame callback, so that the next frame only has to lay out and draw.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableMountingCoordinatorPullModelAndroid: {
       dangerouslyExposeInPublicCppHeaders: true,
       defaultValue: false,
@@ -582,6 +593,28 @@ const definitions: FeatureFlagDefinitions = {
       metadata: {
         dateAdded: '2025-05-01',
         description: 'Enables caching text layout artifacts for later reuse',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enableTextLayoutPrefetchAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-14',
+        description:
+          'Before a layout pass, starts building the text layouts of new paragraphs on background threads, so the measure calls during layout find shaped text in the caches.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    enablePreallocationBetweenFramesAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-14',
+        description:
+          'Continues view preallocation in short chunks between frames on Android, instead of only during the first half of each frame, so that fewer views are left to create when the first mount comes.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },

@@ -24,6 +24,7 @@
 #include "AndroidAnimationChoreographer.h"
 #include "JFabricUIManager.h"
 #include "SurfaceHandlerBinding.h"
+#include "TextLayoutPrefetcher.h"
 
 namespace facebook::react {
 
@@ -155,6 +156,8 @@ class FabricUIManagerBinding : public jni::HybridClass<FabricUIManagerBinding>,
   void onAllAnimationsComplete() override;
 
   std::shared_ptr<LayoutAnimationDriver> animationDriver_;
+
+  std::unique_ptr<TextLayoutPrefetcher> textLayoutPrefetcher_;
 
   // Roots not created through ReactSurface (non-bridgeless) will store their
   // SurfaceHandler here, for other roots we keep a weak reference to the Java

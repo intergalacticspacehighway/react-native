@@ -46,6 +46,9 @@ internal class MountItemDispatcher(
           !preMountItems.isEmpty() ||
           hasAttachedSurfaceIdsToPull()
 
+  /** @return true if pre-mount items, such as view preallocations, are waiting. */
+  fun hasPendingPreMountItems(): Boolean = !preMountItems.isEmpty()
+
   /** Pull model: @return true if any surface has a transaction waiting to be pulled. */
   fun hasSurfaceIdsToPull(): Boolean = surfaceIdsToPull.isNotEmpty()
 
@@ -370,6 +373,19 @@ internal class MountItemDispatcher(
 
     val deadline = lastFrameTimeNanos + FRAME_TIME_NS / 2
     dispatchPreMountItemsImpl(deadline)
+  }
+
+  /**
+   * Executes pre-mount items until [deadlineNanos], a [System.nanoTime] value. Returns whether
+   * pre-mount items remain.
+   */
+  @UiThread
+  @ThreadConfined(UI)
+  fun dispatchPreMountItemsUntil(deadlineNanos: Long): Boolean {
+    if (!preMountItems.isEmpty()) {
+      dispatchPreMountItemsImpl(deadlineNanos)
+    }
+    return !preMountItems.isEmpty()
   }
 
   private fun dispatchPreMountItemsImpl(deadline: Long) {

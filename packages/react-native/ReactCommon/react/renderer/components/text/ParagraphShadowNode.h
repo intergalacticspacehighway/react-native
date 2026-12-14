@@ -16,7 +16,11 @@
 #include <react/renderer/components/text/ParagraphProps.h>
 #include <react/renderer/components/text/ParagraphState.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManager.h>
+#include <react/renderer/textlayoutmanager/TextLayoutContext.h>
 #include <react/renderer/textlayoutmanager/TextLayoutManagerExtended.h>
+
+#include <limits>
+#include <optional>
 
 namespace facebook::react {
 
@@ -48,6 +52,25 @@ class ParagraphShadowNode
    * and construct `ParagraphState` objects.
    */
   void setTextLayoutManager(std::shared_ptr<const TextLayoutManager> textLayoutManager);
+
+  /*
+   * Text that another thread can lay out before the layout pass, so that the
+   * measure calls during the layout pass find the shaped text in the platform
+   * caches.
+   */
+  struct TextLayoutPrefetch {
+    std::shared_ptr<const TextLayoutManager> textLayoutManager;
+    AttributedString attributedString;
+    ParagraphAttributes paragraphAttributes;
+    TextLayoutContext textLayoutContext;
+    LayoutConstraints layoutConstraints;
+  };
+
+  /*
+   * Returns the text to prefetch if the node has not measured its text yet.
+   * Call it only from the thread that commits the tree, before the layout pass.
+   */
+  std::optional<TextLayoutPrefetch> getTextLayoutPrefetch(const LayoutContext &layoutContext, Float maximumWidth) const;
 
 #pragma mark - LayoutableShadowNode
 

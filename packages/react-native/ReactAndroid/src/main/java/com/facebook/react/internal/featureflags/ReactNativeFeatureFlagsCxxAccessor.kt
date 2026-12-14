@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<cee48ed67cacf26a8625a146d6bd4fbd>>
+ * @generated SignedSource<<040591b2ee4d088922448afe1e0cbdbb>>
  */
 
 /**
@@ -65,11 +65,14 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
   private var enableLayoutAnimationsOnAndroidCache: Boolean? = null
   private var enableLayoutAnimationsOnIOSCache: Boolean? = null
   private var enableModuleArgumentNSNullConversionIOSCache: Boolean? = null
+  private var enableMountBeforeNextFrameAndroidCache: Boolean? = null
   private var enableMountingCoordinatorPullModelAndroidCache: Boolean? = null
   private var enableMutationObserverByDefaultCache: Boolean? = null
   private var enableNativeCSSParsingCache: Boolean? = null
   private var enablePreallocatedPropsDiffOnInsertAndroidCache: Boolean? = null
   private var enablePreparedTextLayoutCache: Boolean? = null
+  private var enableTextLayoutPrefetchAndroidCache: Boolean? = null
+  private var enablePreallocationBetweenFramesAndroidCache: Boolean? = null
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
@@ -526,6 +529,15 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     return cached
   }
 
+  override fun enableMountBeforeNextFrameAndroid(): Boolean {
+    var cached = enableMountBeforeNextFrameAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableMountBeforeNextFrameAndroid()
+      enableMountBeforeNextFrameAndroidCache = cached
+    }
+    return cached
+  }
+
   override fun enableMountingCoordinatorPullModelAndroid(): Boolean {
     var cached = enableMountingCoordinatorPullModelAndroidCache
     if (cached == null) {
@@ -567,6 +579,24 @@ internal class ReactNativeFeatureFlagsCxxAccessor : ReactNativeFeatureFlagsAcces
     if (cached == null) {
       cached = ReactNativeFeatureFlagsCxxInterop.enablePreparedTextLayout()
       enablePreparedTextLayoutCache = cached
+    }
+    return cached
+  }
+
+  override fun enableTextLayoutPrefetchAndroid(): Boolean {
+    var cached = enableTextLayoutPrefetchAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enableTextLayoutPrefetchAndroid()
+      enableTextLayoutPrefetchAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun enablePreallocationBetweenFramesAndroid(): Boolean {
+    var cached = enablePreallocationBetweenFramesAndroidCache
+    if (cached == null) {
+      cached = ReactNativeFeatureFlagsCxxInterop.enablePreallocationBetweenFramesAndroid()
+      enablePreallocationBetweenFramesAndroidCache = cached
     }
     return cached
   }

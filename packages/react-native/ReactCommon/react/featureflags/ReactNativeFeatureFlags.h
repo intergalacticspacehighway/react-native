@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f20f175d0628995e9659684d0803f997>>
+ * @generated SignedSource<<dbd8d25625ecca382c7f9c213b9e8be9>>
  */
 
 /**
@@ -267,6 +267,11 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool enableModuleArgumentNSNullConversionIOS();
 
   /**
+   * Mounts the transactions that a commit queues on Android as soon as the UI thread is free, instead of at the next frame callback, so that the next frame only has to lay out and draw.
+   */
+  RN_EXPORT static bool enableMountBeforeNextFrameAndroid();
+
+  /**
    * When enabled, Android mounts transactions with the pull model (like iOS): the commit thread no longer pulls and builds the mount batch in schedulerShouldRenderTransactions. Instead the UI thread pulls the transaction itself at its next mount dispatch, builds the IntBufferBatchMountItem, and applies it synchronously. Requires `enableAccumulatedUpdatesInRawPropsAndroid` to be enabled as well, since a single pull may collapse several commits into one diff and therefore needs complete accumulated rawProps; when used together with Props 2.0, also enable `enableExclusivePropsUpdateAndroid` and `enablePropsUpdateReconciliationAndroid`.
    */
   RN_EXPORT static bool enableMountingCoordinatorPullModelAndroid();
@@ -290,6 +295,16 @@ class ReactNativeFeatureFlags {
    * Enables caching text layout artifacts for later reuse
    */
   RN_EXPORT static bool enablePreparedTextLayout();
+
+  /**
+   * Before a layout pass, starts building the text layouts of new paragraphs on background threads, so the measure calls during layout find shaped text in the caches.
+   */
+  RN_EXPORT static bool enableTextLayoutPrefetchAndroid();
+
+  /**
+   * Continues view preallocation in short chunks between frames on Android, instead of only during the first half of each frame, so that fewer views are left to create when the first mount comes.
+   */
+  RN_EXPORT static bool enablePreallocationBetweenFramesAndroid();
 
   /**
    * When enabled, Android will receive prop updates based on the differences between the last rendered shadow node and the last committed shadow node.

@@ -402,8 +402,13 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
   }
 
   /**
-   * Returns a {@link Map<String, String>} representing the native props of the view manager. The
-   * Map contains the names (key) and types (value) of the ViewManager's props.
+   * Returns a mutable {@link Map<String, String>} representing the native props of the view
+   * manager. The Map contains the names (key) and types (value) of the ViewManager's props.
+   *
+   * <p>When {@code skipNativePropsForViewManagerWithDelegateAndroid} is enabled, managers whose
+   * delegate is not an {@link AnnotatedPropsDelegate} return an empty map. Enable this only when
+   * those components use static view configs rather than deriving their valid attributes from
+   * native prop metadata.
    */
   public Map<String, String> getNativeProps() {
     if (ReactBuildConfig.UNSTABLE_ENABLE_MINIFY_LEGACY_ARCHITECTURE

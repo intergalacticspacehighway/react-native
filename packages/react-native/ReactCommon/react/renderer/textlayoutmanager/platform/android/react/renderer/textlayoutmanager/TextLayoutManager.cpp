@@ -5,6 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
+#include <sys/system_properties.h> // BENCH
+#include <cstdio> // BENCH
 #include <span>
 #include <utility>
 
@@ -21,6 +24,53 @@
 #include <react/renderer/textlayoutmanager/TextLayoutManagerExtended.h>
 
 namespace facebook::react {
+
+namespace {
+
+// BENCH: `adb shell setprop debug.sb.<suffix> exactfit`.
+bool benchExactFit() {
+  static bool value = [] {
+    char name[256] = {0};
+    FILE* file = fopen("/proc/self/cmdline", "r");
+    if (file != nullptr) {
+      fread(name, 1, sizeof(name) - 1, file);
+      fclose(file);
+    }
+    std::string process(name);
+    auto key = "debug.sb." + process.substr(process.rfind('.') + 1);
+    char prop[PROP_VALUE_MAX] = {0};
+    __system_property_get(key.c_str(), prop);
+    return std::string(prop).find("exactfit") != std::string::npos;
+  }();
+  return value;
+}
+
+// Text that fits on one line is drawn at the same position for any layout
+// width when it is aligned to the left and has no right-to-left content.
+bool drawsSameForAnyFittingWidth(const AttributedString& attributedString) {
+  for (const auto& fragment : attributedString.getFragments()) {
+    const auto& attributes = fragment.textAttributes;
+    if (attributes.alignment.has_value() &&
+        *attributes.alignment != TextAlignment::Natural &&
+        *attributes.alignment != TextAlignment::Left) {
+      return false;
+    }
+    if (attributes.baseWritingDirection == WritingDirection::RightToLeft ||
+        attributes.layoutDirection == LayoutDirection::RightToLeft) {
+      return false;
+    }
+    // UTF-8 lead bytes from 0xD6 start code points from U+0580, which
+    // includes the right-to-left scripts.
+    for (unsigned char c : fragment.string) {
+      if (c >= 0xD6) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+} // namespace
 
 static_assert(TextLayoutManagerExtended::supportsLineMeasurement());
 static_assert(TextLayoutManagerExtended::supportsPreparedTextLayout());
@@ -293,6 +343,130 @@ LinesMeasurements TextLayoutManager::measureLines(
 }
 
 TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
+    const AttributedString& attributedString,
+    const ParagraphAttributes& paragraphAttributes,
+    const TextLayoutContext& layoutContext,
+    const LayoutConstraints& layoutConstraints) const {
+  if (ReactNativeFeatureFlags::enableTextLayoutPrefetchAndroid()) {
+    return findOrStoreFittingLayout(
+        attributedString,
+        paragraphAttributes,
+        layoutContext,
+        layoutConstraints,
+        [&]() {
+          return prepareConstrainedLayout(
+              attributedString,
+              paragraphAttributes,
+              layoutContext,
+              layoutConstraints);
+        });
+  }
+  return prepareConstrainedLayout(
+      attributedString, paragraphAttributes, layoutContext, layoutConstraints);
+}
+
+TextLayoutManager::PreparedTextLayout
+TextLayoutManager::findOrStoreFittingLayout(
+    const AttributedString& attributedString,
+    const ParagraphAttributes& paragraphAttributes,
+    const TextLayoutContext& layoutContext,
+    const LayoutConstraints& layoutConstraints,
+    const std::function<PreparedTextLayout()>& prepare) const {
+  // Android lays out text that fits without wrapping the same way for any
+  // maximum width it fits in, when the minimum width is zero (Yoga's "at most"
+  // and "undefined" measure modes). One pixel of margin covers the rounding of
+  // the measured width.
+  bool atMost = layoutConstraints.minimumSize.width == 0 &&
+      layoutConstraints.minimumSize.height == 0 &&
+      !paragraphAttributes.adjustsFontSizeToFit;
+  bool exactFit = !atMost && benchExactFit() &&
+      layoutConstraints.minimumSize.width > 0 &&
+      layoutConstraints.minimumSize.width ==
+          layoutConstraints.maximumSize.width &&
+      layoutConstraints.minimumSize.height == 0 &&
+      !paragraphAttributes.adjustsFontSizeToFit &&
+      drawsSameForAnyFittingWidth(attributedString);
+  if (!atMost && !exactFit) {
+    return prepare();
+  }
+  Float pixel = 1 / std::max(layoutContext.pointScaleFactor, Float{1});
+  PreparedTextCacheKey key{
+      .attributedString = attributedString,
+      .paragraphAttributes = paragraphAttributes,
+      .layoutConstraints = {},
+      .pointScaleFactor = layoutContext.pointScaleFactor};
+  {
+    std::lock_guard<std::mutex> lock(fittingLayoutsMutex_);
+    if (auto it = fittingLayouts_.find(key); it != fittingLayouts_.end()) {
+      const auto& fitting = it->second;
+      if (fitting.size.width + pixel <= layoutConstraints.maximumSize.width &&
+          fitting.size.height <= layoutConstraints.maximumSize.height) {
+        return withReactTagsOf(
+            fitting.layout, it->first.attributedString, attributedString);
+      }
+    }
+  }
+
+  auto layout = prepare();
+  if (!atMost) {
+    return layout;
+  }
+  for (const auto& fragment : attributedString.getFragments()) {
+    if (fragment.isAttachment()) {
+      return layout;
+    }
+  }
+  auto size =
+      measurePreparedLayout(layout, layoutContext, layoutConstraints).size;
+  if (size.width + pixel <= layoutConstraints.maximumSize.width &&
+      size.height < layoutConstraints.maximumSize.height) {
+    std::lock_guard<std::mutex> lock(fittingLayoutsMutex_);
+    if (fittingLayouts_.size() >= kSimpleThreadSafeCacheSizeCap) {
+      fittingLayouts_.clear();
+    }
+    fittingLayouts_.insert_or_assign(
+        std::move(key), FittingLayout{.layout = layout, .size = size});
+  }
+  return layout;
+}
+
+TextLayoutManager::PreparedTextLayout TextLayoutManager::withReactTagsOf(
+    const PreparedTextLayout& layout,
+    const AttributedString& layoutAttributedString,
+    const AttributedString& attributedString) const {
+  static auto reusePreparedLayoutWithNewReactTags =
+      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+          ->getMethod<JPreparedLayout::javaobject(
+              JPreparedLayout::javaobject, jintArray)>(
+              "reusePreparedLayoutWithNewReactTags");
+  const auto& fragments = attributedString.getFragments();
+  const auto& layoutFragments = layoutAttributedString.getFragments();
+  bool needsNewReactTags = false;
+  for (size_t i = 0; i < fragments.size(); i++) {
+    if (fragments[i].parentShadowView.tag !=
+        layoutFragments[i].parentShadowView.tag) {
+      needsNewReactTags = true;
+      break;
+    }
+  }
+  if (!needsNewReactTags) {
+    return layout;
+  }
+  std::vector<int> reactTags(fragments.size());
+  for (size_t i = 0; i < reactTags.size(); i++) {
+    reactTags[i] = fragments[i].parentShadowView.tag;
+  }
+  auto javaReactTags = jni::JArrayInt::newArray(fragments.size());
+  javaReactTags->setRegion(
+      0, static_cast<jsize>(reactTags.size()), reactTags.data());
+  auto fabricUIManager =
+      contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
+  return PreparedTextLayout{jni::make_global(reusePreparedLayoutWithNewReactTags(
+      fabricUIManager, layout.get(), javaReactTags.get()))};
+}
+
+TextLayoutManager::PreparedTextLayout
+TextLayoutManager::prepareConstrainedLayout(
     const AttributedString& attributedString,
     const ParagraphAttributes& paragraphAttributes,
     const TextLayoutContext& layoutContext,

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<53efcbcc0b7fb4f8da094449e96e1584>>
+ * @generated SignedSource<<092ffadc3241fb9b60a8bcbdf583a6be>>
  */
 
 /**
@@ -309,6 +309,12 @@ class ReactNativeFeatureFlagsJavaProvider
     return method(javaProvider_);
   }
 
+  bool enableMountBeforeNextFrameAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableMountBeforeNextFrameAndroid");
+    return method(javaProvider_);
+  }
+
   bool enableMountingCoordinatorPullModelAndroid() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableMountingCoordinatorPullModelAndroid");
@@ -336,6 +342,18 @@ class ReactNativeFeatureFlagsJavaProvider
   bool enablePreparedTextLayout() override {
     static const auto method =
         getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enablePreparedTextLayout");
+    return method(javaProvider_);
+  }
+
+  bool enableTextLayoutPrefetchAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enableTextLayoutPrefetchAndroid");
+    return method(javaProvider_);
+  }
+
+  bool enablePreallocationBetweenFramesAndroid() override {
+    static const auto method =
+        getReactNativeFeatureFlagsProviderJavaClass()->getMethod<jboolean()>("enablePreallocationBetweenFramesAndroid");
     return method(javaProvider_);
   }
 
@@ -868,6 +886,11 @@ bool JReactNativeFeatureFlagsCxxInterop::enableModuleArgumentNSNullConversionIOS
   return ReactNativeFeatureFlags::enableModuleArgumentNSNullConversionIOS();
 }
 
+bool JReactNativeFeatureFlagsCxxInterop::enableMountBeforeNextFrameAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableMountBeforeNextFrameAndroid();
+}
+
 bool JReactNativeFeatureFlagsCxxInterop::enableMountingCoordinatorPullModelAndroid(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid();
@@ -891,6 +914,16 @@ bool JReactNativeFeatureFlagsCxxInterop::enablePreallocatedPropsDiffOnInsertAndr
 bool JReactNativeFeatureFlagsCxxInterop::enablePreparedTextLayout(
     facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
   return ReactNativeFeatureFlags::enablePreparedTextLayout();
+}
+
+bool JReactNativeFeatureFlagsCxxInterop::enableTextLayoutPrefetchAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enableTextLayoutPrefetchAndroid();
+}
+
+bool JReactNativeFeatureFlagsCxxInterop::enablePreallocationBetweenFramesAndroid(
+    facebook::jni::alias_ref<JReactNativeFeatureFlagsCxxInterop> /*unused*/) {
+  return ReactNativeFeatureFlags::enablePreallocationBetweenFramesAndroid();
 }
 
 bool JReactNativeFeatureFlagsCxxInterop::enablePropsUpdateReconciliationAndroid(
@@ -1310,6 +1343,9 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
         "enableModuleArgumentNSNullConversionIOS",
         JReactNativeFeatureFlagsCxxInterop::enableModuleArgumentNSNullConversionIOS),
       makeNativeMethod(
+        "enableMountBeforeNextFrameAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableMountBeforeNextFrameAndroid),
+      makeNativeMethod(
         "enableMountingCoordinatorPullModelAndroid",
         JReactNativeFeatureFlagsCxxInterop::enableMountingCoordinatorPullModelAndroid),
       makeNativeMethod(
@@ -1324,6 +1360,12 @@ void JReactNativeFeatureFlagsCxxInterop::registerNatives() {
       makeNativeMethod(
         "enablePreparedTextLayout",
         JReactNativeFeatureFlagsCxxInterop::enablePreparedTextLayout),
+      makeNativeMethod(
+        "enableTextLayoutPrefetchAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enableTextLayoutPrefetchAndroid),
+      makeNativeMethod(
+        "enablePreallocationBetweenFramesAndroid",
+        JReactNativeFeatureFlagsCxxInterop::enablePreallocationBetweenFramesAndroid),
       makeNativeMethod(
         "enablePropsUpdateReconciliationAndroid",
         JReactNativeFeatureFlagsCxxInterop::enablePropsUpdateReconciliationAndroid),

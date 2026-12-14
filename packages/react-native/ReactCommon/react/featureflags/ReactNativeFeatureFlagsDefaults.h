@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e1814fcdfbfd497e4432e267e5a9eb91>>
+ * @generated SignedSource<<0057529e2eca0b5602df883b63a2dffa>>
  */
 
 /**
@@ -209,6 +209,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableMountBeforeNextFrameAndroid() override {
+    return false;
+  }
+
   bool enableMountingCoordinatorPullModelAndroid() override {
     return false;
   }
@@ -227,6 +231,14 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enablePreparedTextLayout() override {
     return true;
+  }
+
+  bool enableTextLayoutPrefetchAndroid() override {
+    return false;
+  }
+
+  bool enablePreallocationBetweenFramesAndroid() override {
+    return false;
   }
 
   bool enablePropsUpdateReconciliationAndroid() override {

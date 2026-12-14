@@ -635,6 +635,13 @@ void FabricUIManagerBinding::installFabricUIManager(
       runtimeExecutor, contextContainer, this);
   scheduler_ =
       std::make_shared<Scheduler>(toolbox, animationDriver_.get(), this);
+
+  if (ReactNativeFeatureFlags::enableTextLayoutPrefetchAndroid()) {
+    textLayoutPrefetcher_ =
+        std::make_unique<TextLayoutPrefetcher>(
+            *scheduler_->getUIManager(), contextContainer);
+    scheduler_->getUIManager()->registerCommitHook(*textLayoutPrefetcher_);
+  }
 }
 
 void FabricUIManagerBinding::uninstallFabricUIManager() {
@@ -645,6 +652,11 @@ void FabricUIManagerBinding::uninstallFabricUIManager() {
   }
 
   std::unique_lock lock(installMutex_);
+  if (textLayoutPrefetcher_ != nullptr && scheduler_ != nullptr) {
+    scheduler_->getUIManager()->unregisterCommitHook(*textLayoutPrefetcher_);
+  }
+  // Before the scheduler: the prefetcher removes its listener from UIManager.
+  textLayoutPrefetcher_ = nullptr;
   animationDriver_ = nullptr;
   scheduler_ = nullptr;
   animationChoreographer_ = nullptr;

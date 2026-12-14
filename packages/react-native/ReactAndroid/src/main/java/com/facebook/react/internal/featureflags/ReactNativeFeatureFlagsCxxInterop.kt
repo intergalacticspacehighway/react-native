@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<ef7526b6b18e20db71fe54d43218ab69>>
+ * @generated SignedSource<<4564fb198bdc209c2e7749e90561bf58>>
  */
 
 /**
@@ -118,6 +118,8 @@ public object ReactNativeFeatureFlagsCxxInterop {
 
   @DoNotStrip @JvmStatic public external fun enableModuleArgumentNSNullConversionIOS(): Boolean
 
+  @DoNotStrip @JvmStatic public external fun enableMountBeforeNextFrameAndroid(): Boolean
+
   @DoNotStrip @JvmStatic public external fun enableMountingCoordinatorPullModelAndroid(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enableMutationObserverByDefault(): Boolean
@@ -127,6 +129,10 @@ public object ReactNativeFeatureFlagsCxxInterop {
   @DoNotStrip @JvmStatic public external fun enablePreallocatedPropsDiffOnInsertAndroid(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enablePreparedTextLayout(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun enableTextLayoutPrefetchAndroid(): Boolean
+
+  @DoNotStrip @JvmStatic public external fun enablePreallocationBetweenFramesAndroid(): Boolean
 
   @DoNotStrip @JvmStatic public external fun enablePropsUpdateReconciliationAndroid(): Boolean
 

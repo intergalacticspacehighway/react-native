@@ -20,7 +20,12 @@ import static com.facebook.react.uimanager.UIManagerHelper.PADDING_TOP_INDEX;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Point;
+import android.text.Layout;
+import android.os.Handler;
+import android.os.Message;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
@@ -98,6 +103,7 @@ import com.facebook.react.views.text.ReactTextViewManagerCallback;
 import com.facebook.react.views.text.ReactTypefaceUtils;
 import com.facebook.react.views.text.TextEffectRegistry;
 import com.facebook.react.views.text.TextLayoutManager;
+import com.facebook.systrace.Systrace;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -195,6 +201,40 @@ public class FabricUIManager
 
   @ThreadConfined(UI)
   private final DispatchUIFrameCallback mDispatchUIFrameCallback;
+
+  private final AtomicBoolean mMountBeforeNextFramePosted = new AtomicBoolean(false);
+
+  // Mounts what a commit on another thread queued, as soon as the UI thread is free. The next frame
+  // then only lays out and draws.
+  private final Runnable mMountBeforeNextFrame =
+      () -> {
+        mMountBeforeNextFramePosted.set(false);
+        if (FabricUIManager.this.mDestroyed) {
+          return;
+        }
+        Systrace.beginSection(Systrace.TRACE_TAG_REACT, "FabricUIManager::mountBeforeNextFrame");
+        try {
+          new GuardedRunnable(FabricUIManager.this.mReactApplicationContext) {
+            @Override
+            public void runGuarded() {
+              FabricUIManager.this.mMountItemDispatcher.tryDispatchMountItems();
+            }
+          }.run();
+        } finally {
+          Systrace.endSection(Systrace.TRACE_TAG_REACT);
+        }
+      };
+
+  /**
+   * Posts to the UI thread as an asynchronous message, which runs even while a traversal waits for
+   * the next frame (Android holds synchronous messages back until then).
+   */
+  private static void postAsynchronouslyOnUiThread(Runnable runnable) {
+    Handler handler = UiThreadUtil.getUiThreadHandler();
+    Message message = Message.obtain(handler, runnable);
+    message.setAsynchronous(true);
+    handler.sendMessage(message);
+  }
 
   /** Set of events sent synchronously during the current frame render. Cleared after each frame. */
   @ThreadConfined(UI)
@@ -705,6 +745,22 @@ public class FabricUIManager
         mTextEffectRegistry);
   }
 
+  /**
+   * Draws a prepared layout into a small offscreen bitmap, so that the process-wide glyph cache
+   * has the glyph images before the first frame draws the text. Called from a background thread.
+   */
+  @AnyThread
+  @ThreadConfined(ANY)
+  @UnstableReactNativeAPI
+  public static void warmTextGlyphs(PreparedLayout preparedLayout) {
+    Layout layout = preparedLayout.getLayout();
+    int width = Math.max(1, Math.min(layout.getWidth(), 2048));
+    int height = Math.max(1, Math.min(layout.getHeight(), 1024));
+    Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8);
+    layout.draw(new Canvas(bitmap));
+    bitmap.recycle();
+  }
+
   @AnyThread
   @ThreadConfined(ANY)
   @UnstableReactNativeAPI
@@ -1035,6 +1091,9 @@ public class FabricUIManager
                 }
               };
           runnable.run();
+        } else if (ReactNativeFeatureFlags.enableMountBeforeNextFrameAndroid()
+            && mMountBeforeNextFramePosted.compareAndSet(false, true)) {
+          postAsynchronouslyOnUiThread(mMountBeforeNextFrame);
         }
       }
     }
@@ -1635,6 +1694,8 @@ public class FabricUIManager
     }
   }
 
+  private static final long PREALLOCATION_BETWEEN_FRAMES_CHUNK_NS = 2_000_000;
+
   private class DispatchUIFrameCallback extends GuardedFrameCallback {
 
     private volatile boolean mIsMountingEnabled = true;
@@ -1644,8 +1705,37 @@ public class FabricUIManager
     private final AtomicBoolean mScheduleTaskPending = new AtomicBoolean(false);
     private volatile boolean mIsScheduled = false;
 
+    private boolean mIsPreallocationBetweenFramesPosted = false;
+
+    // Runs on the UI thread between frames while views wait to be preallocated. Short chunks keep
+    // input and the next frame from waiting on it.
+    private final Runnable mPreallocateBetweenFrames =
+        () -> {
+          mIsPreallocationBetweenFramesPosted = false;
+          if (!mIsMountingEnabled || mDestroyed) {
+            return;
+          }
+          FabricUIManagerBinding binding = mBinding;
+          if (binding != null) {
+            binding.drainPreallocateViewsQueue();
+          }
+          if (mMountItemDispatcher.dispatchPreMountItemsUntil(
+              System.nanoTime() + PREALLOCATION_BETWEEN_FRAMES_CHUNK_NS)) {
+            postPreallocationBetweenFrames();
+          }
+        };
+
     private DispatchUIFrameCallback(ReactContext reactContext) {
       super(reactContext);
+    }
+
+    @UiThread
+    @ThreadConfined(UI)
+    private void postPreallocationBetweenFrames() {
+      if (!mIsPreallocationBetweenFramesPosted) {
+        mIsPreallocationBetweenFramesPosted = true;
+        postAsynchronouslyOnUiThread(mPreallocateBetweenFrames);
+      }
     }
 
     @AnyThread
@@ -1735,6 +1825,11 @@ public class FabricUIManager
         //   2. In case there are no view commands or mount items, wait until next frame.
         mMountItemDispatcher.dispatchPreMountItems(frameTimeNanos);
         mMountItemDispatcher.tryDispatchMountItems();
+        if (ReactNativeFeatureFlags.enablePreallocationBetweenFramesAndroid()
+            && !ReactNativeFeatureFlags.disableViewPreallocationAndroid()
+            && mMountItemDispatcher.hasPendingPreMountItems()) {
+          postPreallocationBetweenFrames();
+        }
       } catch (Exception ex) {
         FLog.e(TAG, "Exception thrown when executing UIFrameGuarded", ex);
         mIsMountingEnabled = false;

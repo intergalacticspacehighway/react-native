@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<23d1a2b0fa50a9a8d138dc1b06288b24>>
+ * @generated SignedSource<<18bb671c0d45a3729005ded75d546726>>
  */
 
 /**
@@ -128,6 +128,8 @@ class NativeReactNativeFeatureFlags
 
   bool enableModuleArgumentNSNullConversionIOS(jsi::Runtime& runtime);
 
+  bool enableMountBeforeNextFrameAndroid(jsi::Runtime& runtime);
+
   bool enableMountingCoordinatorPullModelAndroid(jsi::Runtime& runtime);
 
   bool enableMutationObserverByDefault(jsi::Runtime& runtime);
@@ -137,6 +139,10 @@ class NativeReactNativeFeatureFlags
   bool enablePreallocatedPropsDiffOnInsertAndroid(jsi::Runtime& runtime);
 
   bool enablePreparedTextLayout(jsi::Runtime& runtime);
+
+  bool enableTextLayoutPrefetchAndroid(jsi::Runtime& runtime);
+
+  bool enablePreallocationBetweenFramesAndroid(jsi::Runtime& runtime);
 
   bool enablePropsUpdateReconciliationAndroid(jsi::Runtime& runtime);
 

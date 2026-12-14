@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c936bbf73a21cd34668645173f36c1fb>>
+ * @generated SignedSource<<ff868879270cf113b275fd4d5f2c49d1>>
  */
 
 /**
@@ -452,6 +452,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableModuleArgumentNSNullConversionIOS();
   }
 
+  bool enableMountBeforeNextFrameAndroid() override {
+    auto value = values_["enableMountBeforeNextFrameAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableMountBeforeNextFrameAndroid();
+  }
+
   bool enableMountingCoordinatorPullModelAndroid() override {
     auto value = values_["enableMountingCoordinatorPullModelAndroid"];
     if (!value.isNull()) {
@@ -495,6 +504,24 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enablePreparedTextLayout();
+  }
+
+  bool enableTextLayoutPrefetchAndroid() override {
+    auto value = values_["enableTextLayoutPrefetchAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableTextLayoutPrefetchAndroid();
+  }
+
+  bool enablePreallocationBetweenFramesAndroid() override {
+    auto value = values_["enablePreallocationBetweenFramesAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enablePreallocationBetweenFramesAndroid();
   }
 
   bool enablePropsUpdateReconciliationAndroid() override {
