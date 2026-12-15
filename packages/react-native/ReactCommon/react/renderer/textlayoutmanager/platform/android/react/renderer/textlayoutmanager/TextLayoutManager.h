@@ -21,6 +21,7 @@
 
 #include <fbjni/fbjni.h>
 #include <memory>
+#include <vector>
 
 namespace facebook::react {
 
@@ -137,10 +138,39 @@ class TextLayoutManager {
       const LayoutConstraints &layoutConstraints) const;
 
  private:
+  /*
+   * A layout of text that fits on its lines without wrapping, with the react
+   * tags of the text it was prepared for.
+   */
+  struct FittingLayout {
+    PreparedTextLayout layout;
+    Size size;
+    std::vector<Tag> reactTags;
+  };
+
+  PreparedTextLayout prepareConstrainedLayout(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      const TextLayoutContext &layoutContext,
+      const LayoutConstraints &layoutConstraints) const;
+
+  PreparedTextLayout prepareFittingLayout(
+      const AttributedString &attributedString,
+      const ParagraphAttributes &paragraphAttributes,
+      const TextLayoutContext &layoutContext,
+      const LayoutConstraints &layoutConstraints) const;
+
+  PreparedTextLayout withReactTagsOf(const PreparedTextLayout &layout, const AttributedString &attributedString) const;
+
   std::shared_ptr<const ContextContainer> contextContainer_;
   TextMeasureCache textMeasureCache_;
   LineMeasureCache lineMeasureCache_;
   SimpleThreadSafeCache<PreparedTextCacheKey, PreparedTextLayout, -1 /* Set dynamically*/> preparedTextCache_;
+  /*
+   * Fitting layouts, keyed without layout constraints: Android lays out text
+   * that fits the same way for any maximum width that it fits in.
+   */
+  SimpleThreadSafeCache<PreparedTextCacheKey, FittingLayout, -1 /* Set dynamically*/> fittingLayoutCache_;
 };
 
 } // namespace facebook::react

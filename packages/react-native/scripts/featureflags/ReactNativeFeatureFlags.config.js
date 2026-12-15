@@ -618,6 +618,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'stable',
     },
+    enableTextLayoutPrefetchAndroid: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-12-15',
+        description:
+          'Lays out the text of new paragraphs on a background thread while React renders, so that the text measurements of the layout pass find the text already shaped.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableViewCulling: {
       defaultValue: false,
       metadata: {

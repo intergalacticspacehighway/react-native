@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<964eaea2b2046554ae2188b42b1d8f2e>>
+ * @generated SignedSource<<1be58d014e1fa2a8ea37bd4f5ae287db>>
  */
 
 /**
@@ -128,6 +128,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enableResizeObserverByDefault(): Boolean = false
 
   override fun enableSwiftUIBasedFilters(): Boolean = true
+
+  override fun enableTextLayoutPrefetchAndroid(): Boolean = false
 
   override fun enableViewCulling(): Boolean = false
 

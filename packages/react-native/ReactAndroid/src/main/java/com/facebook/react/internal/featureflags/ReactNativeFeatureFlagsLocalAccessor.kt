@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<73f15b23b0c515244d91cecaf6425a4a>>
+ * @generated SignedSource<<b86da644df97ca6f94e86a14597bd434>>
  */
 
 /**
@@ -77,6 +77,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enablePropsUpdateReconciliationAndroidCache: Boolean? = null
   private var enableResizeObserverByDefaultCache: Boolean? = null
   private var enableSwiftUIBasedFiltersCache: Boolean? = null
+  private var enableTextLayoutPrefetchAndroidCache: Boolean? = null
   private var enableViewCullingCache: Boolean? = null
   private var enableViewRecyclingCache: Boolean? = null
   private var enableViewRecyclingForImageCache: Boolean? = null
@@ -653,6 +654,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableSwiftUIBasedFilters()
       accessedFeatureFlags.add("enableSwiftUIBasedFilters")
       enableSwiftUIBasedFiltersCache = cached
+    }
+    return cached
+  }
+
+  override fun enableTextLayoutPrefetchAndroid(): Boolean {
+    var cached = enableTextLayoutPrefetchAndroidCache
+    if (cached == null) {
+      cached = currentProvider.enableTextLayoutPrefetchAndroid()
+      accessedFeatureFlags.add("enableTextLayoutPrefetchAndroid")
+      enableTextLayoutPrefetchAndroidCache = cached
     }
     return cached
   }

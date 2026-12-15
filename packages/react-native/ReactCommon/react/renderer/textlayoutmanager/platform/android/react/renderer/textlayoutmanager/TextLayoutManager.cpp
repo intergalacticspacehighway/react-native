@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <algorithm>
 #include <span>
 #include <utility>
 
@@ -159,6 +160,9 @@ TextLayoutManager::TextLayoutManager(
       lineMeasureCache_(kSimpleThreadSafeCacheSizeCap),
       preparedTextCache_(
           static_cast<size_t>(
+              ReactNativeFeatureFlags::preparedTextCacheSize())),
+      fittingLayoutCache_(
+          static_cast<size_t>(
               ReactNativeFeatureFlags::preparedTextCacheSize())) {}
 
 TextMeasurement TextLayoutManager::measure(
@@ -289,6 +293,82 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
     const ParagraphAttributes& paragraphAttributes,
     const TextLayoutContext& layoutContext,
     const LayoutConstraints& layoutConstraints) const {
+  if (ReactNativeFeatureFlags::enableTextLayoutPrefetchAndroid()) {
+    return prepareFittingLayout(
+        attributedString,
+        paragraphAttributes,
+        layoutContext,
+        layoutConstraints);
+  }
+  return prepareConstrainedLayout(
+      attributedString, paragraphAttributes, layoutContext, layoutConstraints);
+}
+
+TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareFittingLayout(
+    const AttributedString& attributedString,
+    const ParagraphAttributes& paragraphAttributes,
+    const TextLayoutContext& layoutContext,
+    const LayoutConstraints& layoutConstraints) const {
+  // With a minimum size of zero (Yoga's "at most" and "undefined" measure
+  // modes), Android gives text that fits without wrapping the width of the
+  // text itself. So the layout is the same for any maximum width that the text
+  // fits in, such as the width of the surface that `TextLayoutPrefetcher` uses
+  // and the width of the parent view in the layout pass.
+  if (layoutConstraints.minimumSize != Size{} ||
+      paragraphAttributes.adjustsFontSizeToFit ||
+      countAttachments(attributedString) > 0) {
+    return prepareConstrainedLayout(
+        attributedString,
+        paragraphAttributes,
+        layoutContext,
+        layoutConstraints);
+  }
+
+  // One pixel of margin covers the rounding of the measured width.
+  Float pixel = 1 / std::max(layoutContext.pointScaleFactor, Float{1});
+  PreparedTextCacheKey key{
+      .attributedString = attributedString,
+      .paragraphAttributes = paragraphAttributes,
+      .layoutConstraints = {},
+      .pointScaleFactor = layoutContext.pointScaleFactor};
+
+  // `get` returns a default value (with an empty layout) for a missing key.
+  if (auto fitting = fittingLayoutCache_.get(key); fitting && fitting->layout) {
+    if (fitting->size.width + pixel <= layoutConstraints.maximumSize.width &&
+        fitting->size.height <= layoutConstraints.maximumSize.height) {
+      const auto& fragments = attributedString.getFragments();
+      for (size_t i = 0; i < fragments.size(); i++) {
+        if (fragments[i].parentShadowView.tag != fitting->reactTags[i]) {
+          return withReactTagsOf(fitting->layout, attributedString);
+        }
+      }
+      return fitting->layout;
+    }
+  }
+
+  auto layout = prepareConstrainedLayout(
+      attributedString, paragraphAttributes, layoutContext, layoutConstraints);
+  auto size =
+      measurePreparedLayout(layout, layoutContext, layoutConstraints).size;
+  if (size.width + pixel <= layoutConstraints.maximumSize.width &&
+      size.height < layoutConstraints.maximumSize.height) {
+    fittingLayoutCache_.get(key, [&]() {
+      FittingLayout fitting{.layout = layout, .size = size};
+      for (const auto& fragment : attributedString.getFragments()) {
+        fitting.reactTags.push_back(fragment.parentShadowView.tag);
+      }
+      return fitting;
+    });
+  }
+  return layout;
+}
+
+TextLayoutManager::PreparedTextLayout
+TextLayoutManager::prepareConstrainedLayout(
+    const AttributedString& attributedString,
+    const ParagraphAttributes& paragraphAttributes,
+    const TextLayoutContext& layoutContext,
+    const LayoutConstraints& layoutConstraints) const {
   static auto prepareTextLayout =
       jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
           ->getMethod<JPreparedLayout::javaobject(
@@ -298,12 +378,6 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
               jfloat,
               jfloat,
               jfloat)>("prepareTextLayout");
-
-  static auto reusePreparedLayoutWithNewReactTags =
-      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
-          ->getMethod<JPreparedLayout::javaobject(
-              JPreparedLayout::javaobject, jintArray)>(
-              "reusePreparedLayoutWithNewReactTags");
 
   const auto [key, preparedText] = preparedTextCache_.getWithKey(
       {.attributedString = attributedString,
@@ -336,38 +410,43 @@ TextLayoutManager::PreparedTextLayout TextLayoutManager::prepareLayout(
   // changed.
   const auto& fragments = attributedString.getFragments();
   const auto& cacheKeyFragments = key->attributedString.getFragments();
-  bool needsNewReactTags = [&] {
-    for (size_t i = 0; i < fragments.size(); i++) {
-      if (fragments[i].parentShadowView.tag !=
-          cacheKeyFragments[i].parentShadowView.tag) {
-        return true;
-      }
+  for (size_t i = 0; i < fragments.size(); i++) {
+    if (fragments[i].parentShadowView.tag !=
+        cacheKeyFragments[i].parentShadowView.tag) {
+      return withReactTagsOf(*preparedText, attributedString);
     }
-    return false;
-  }();
-
-  if (needsNewReactTags) {
-    if (ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid()) {
-      return preparedText->withDivergentReactTags();
-    }
-
-    std::vector<int> reactTags(fragments.size());
-    for (size_t i = 0; i < reactTags.size(); i++) {
-      reactTags[i] = fragments[i].parentShadowView.tag;
-    }
-
-    auto javaReactTags = jni::JArrayInt::newArray(fragments.size());
-    javaReactTags->setRegion(
-        0, static_cast<jsize>(reactTags.size()), reactTags.data());
-
-    auto fabricUIManager =
-        contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
-    return PreparedTextLayout{
-        jni::make_global(reusePreparedLayoutWithNewReactTags(
-            fabricUIManager, preparedText->get(), javaReactTags.get()))};
-  } else {
-    return PreparedTextLayout{*preparedText};
   }
+  return PreparedTextLayout{*preparedText};
+}
+
+TextLayoutManager::PreparedTextLayout TextLayoutManager::withReactTagsOf(
+    const PreparedTextLayout& layout,
+    const AttributedString& attributedString) const {
+  if (ReactNativeFeatureFlags::deferPreparedLayoutReactTagsToMountAndroid()) {
+    return layout.withDivergentReactTags();
+  }
+
+  static auto reusePreparedLayoutWithNewReactTags =
+      jni::findClassStatic("com/facebook/react/fabric/FabricUIManager")
+          ->getMethod<JPreparedLayout::javaobject(
+              JPreparedLayout::javaobject, jintArray)>(
+              "reusePreparedLayoutWithNewReactTags");
+
+  const auto& fragments = attributedString.getFragments();
+  std::vector<int> reactTags(fragments.size());
+  for (size_t i = 0; i < reactTags.size(); i++) {
+    reactTags[i] = fragments[i].parentShadowView.tag;
+  }
+
+  auto javaReactTags = jni::JArrayInt::newArray(fragments.size());
+  javaReactTags->setRegion(
+      0, static_cast<jsize>(reactTags.size()), reactTags.data());
+
+  auto fabricUIManager =
+      contextContainer_->at<jni::alias_ref<jobject>>("FabricUIManager");
+  return PreparedTextLayout{
+      jni::make_global(reusePreparedLayoutWithNewReactTags(
+          fabricUIManager, layout.get(), javaReactTags.get()))};
 }
 
 TextMeasurement TextLayoutManager::measurePreparedLayout(

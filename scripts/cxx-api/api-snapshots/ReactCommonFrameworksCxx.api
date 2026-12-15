@@ -1833,6 +1833,7 @@ class facebook::react::ParagraphShadowNode : public facebook::react::ConcreteVie
   public ParagraphShadowNode(const facebook::react::ShadowNode& sourceShadowNode, const facebook::react::ShadowNodeFragment& fragment);
   public ParagraphShadowNode(const facebook::react::ShadowNodeFragment& fragment, const facebook::react::ShadowNodeFamily::Shared& family, facebook::react::ShadowNodeTraits traits);
   public static facebook::react::ShadowNodeTraits BaseTraits();
+  public std::optional<facebook::react::ParagraphShadowNode::TextLayoutPrefetch> getTextLayoutPrefetch(const facebook::react::LayoutContext& layoutContext, Float maximumWidth) const;
   public virtual Float baseline(const facebook::react::LayoutContext& layoutContext, facebook::react::Size size) const override;
   public virtual facebook::react::Size measureContent(const facebook::react::LayoutContext& layoutContext, const facebook::react::LayoutConstraints& layoutConstraints) const override;
   public virtual std::shared_ptr<const facebook::react::LinesMeasurements> getLinesMeasurements() const override;
@@ -1844,6 +1845,14 @@ class facebook::react::ParagraphShadowNode::Content {
   public facebook::react::AttributedString attributedString;
   public facebook::react::BaseTextShadowNode::Attachments attachments;
   public facebook::react::ParagraphAttributes paragraphAttributes;
+}
+
+struct facebook::react::ParagraphShadowNode::TextLayoutPrefetch {
+  public facebook::react::AttributedString attributedString;
+  public facebook::react::LayoutConstraints layoutConstraints;
+  public facebook::react::ParagraphAttributes paragraphAttributes;
+  public facebook::react::TextLayoutContext textLayoutContext;
+  public std::shared_ptr<const TextLayoutManager> textLayoutManager;
 }
 
 class facebook::react::PlatformTimerRegistry {
@@ -2703,6 +2712,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
   public std::shared_ptr<const facebook::react::ShadowNode> getNewestCloneOfShadowNode(const facebook::react::ShadowNode& shadowNode) const;
   public std::shared_ptr<facebook::react::ShadowNode> cloneNode(const facebook::react::ShadowNode& shadowNode, const std::shared_ptr<const std::vector<std::shared_ptr<const facebook::react::ShadowNode>>>& children, facebook::react::RawProps rawProps) const;
   public std::shared_ptr<facebook::react::ShadowNode> createNode(facebook::react::Tag tag, const std::string& componentName, facebook::react::SurfaceId surfaceId, facebook::react::RawProps props, facebook::react::InstanceHandle::Shared instanceHandle) const;
+  public using AppendChildListener = std::function<void(const facebook::react::ShadowNode& childShadowNode)>;
   public virtual facebook::react::RootShadowNode::Unshared shadowTreeWillCommit(const facebook::react::ShadowTree& shadowTree, const facebook::react::RootShadowNode::Shared& oldRootShadowNode, const facebook::react::RootShadowNode::Unshared& newRootShadowNode, const facebook::react::ShadowTree::CommitOptions& commitOptions) const override;
   public virtual void shadowTreeDidCommit(const facebook::react::ShadowTree& shadowTree, const facebook::react::RootShadowNode::Shared& rootShadowNode, const std::vector<const facebook::react::LayoutableShadowNode*>& affectedLayoutableNodes) const noexcept override;
   public virtual void shadowTreeDidFinishReactCommit(const facebook::react::ShadowTree& shadowTree) const override;
@@ -2719,6 +2729,7 @@ class facebook::react::UIManager : public facebook::react::ShadowTreeDelegate {
   public void reportMount(facebook::react::SurfaceId surfaceId) const;
   public void sendAccessibilityEvent(const std::shared_ptr<const facebook::react::ShadowNode>& shadowNode, const std::string& eventType);
   public void setAnimationDelegate(facebook::react::UIManagerAnimationDelegate* delegate);
+  public void setAppendChildListener(facebook::react::UIManager::AppendChildListener listener);
   public void setComponentDescriptorRegistry(const facebook::react::SharedComponentDescriptorRegistry& componentDescriptorRegistry);
   public void setDelegate(facebook::react::UIManagerDelegate* delegate);
   public void setIsJSResponder(const std::shared_ptr<const facebook::react::ShadowNode>& shadowNode, bool isJSResponder, bool blockNativeResponder) const;

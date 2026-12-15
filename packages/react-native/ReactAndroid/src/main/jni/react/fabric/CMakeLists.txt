@@ -53,6 +53,7 @@ target_link_libraries(
         reactnativejni
         rrc_root
         rrc_scrollview
+        rrc_text
         rrc_unimplementedview
         rrc_view
         yoga

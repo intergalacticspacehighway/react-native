@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e4e9e60627bba67a534f08561619366b>>
+ * @generated SignedSource<<a628ff18c62e13970c60b19c07c01de5>>
  */
 
 /**
@@ -239,6 +239,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableSwiftUIBasedFilters() override {
     return true;
+  }
+
+  bool enableTextLayoutPrefetchAndroid() override {
+    return false;
   }
 
   bool enableViewCulling() override {

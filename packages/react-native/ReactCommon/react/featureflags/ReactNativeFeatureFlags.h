@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f284a52a1c58d2e89878dda96dbe65a8>>
+ * @generated SignedSource<<e4cad5e6115be0c78428c22111c572e7>>
  */
 
 /**
@@ -305,6 +305,11 @@ class ReactNativeFeatureFlags {
    * When enabled, it will use SwiftUI for filter effects like blur on iOS.
    */
   RN_EXPORT static bool enableSwiftUIBasedFilters();
+
+  /**
+   * Lays out the text of new paragraphs on a background thread while React renders, so that the text measurements of the layout pass find the text already shaped.
+   */
+  RN_EXPORT static bool enableTextLayoutPrefetchAndroid();
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.

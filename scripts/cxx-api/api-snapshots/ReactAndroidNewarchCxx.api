@@ -2415,6 +2415,17 @@ class facebook::react::SwitchProps : public facebook::react::HostPlatformViewPro
   public virtual folly::dynamic getDiffProps(const facebook::react::Props* prevProps) const override;
 }
 
+class facebook::react::TextLayoutPrefetcher : public facebook::react::UIManagerCommitHook {
+  public TextLayoutPrefetcher(const facebook::react::TextLayoutPrefetcher&) = delete;
+  public TextLayoutPrefetcher(const facebook::react::UIManager& uiManager);
+  public facebook::react::TextLayoutPrefetcher& operator=(const facebook::react::TextLayoutPrefetcher&) = delete;
+  public virtual facebook::react::RootShadowNode::Unshared shadowTreeWillCommit(const facebook::react::ShadowTree& shadowTree, const facebook::react::RootShadowNode::Shared& oldRootShadowNode, const facebook::react::RootShadowNode::Unshared& newRootShadowNode, const facebook::react::ShadowTreeCommitOptions& commitOptions) noexcept override;
+  public virtual void commitHookWasRegistered(const facebook::react::UIManager& uiManager) noexcept override;
+  public virtual void commitHookWasUnregistered(const facebook::react::UIManager& uiManager) noexcept override;
+  public void childAppended(const facebook::react::ShadowNode& childShadowNode);
+  public ~TextLayoutPrefetcher() noexcept override;
+}
+
 class facebook::react::TouchEventEmitter : public facebook::react::EventEmitter {
   public TouchEventEmitter(facebook::react::SharedEventTarget eventTarget, facebook::react::EventDispatcher::Weak eventDispatcher);
   public void onClick(facebook::react::PointerEvent event) const;

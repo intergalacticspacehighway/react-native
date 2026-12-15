@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<18ec9ac41f96a7fcf12979b4b08fc506>>
+ * @generated SignedSource<<6af7a94130876e5f5d545a2a0d9aa1cb>>
  */
 
 /**
@@ -347,6 +347,12 @@ public object ReactNativeFeatureFlags {
    */
   @JvmStatic
   public fun enableSwiftUIBasedFilters(): Boolean = accessor.enableSwiftUIBasedFilters()
+
+  /**
+   * Lays out the text of new paragraphs on a background thread while React renders, so that the text measurements of the layout pass find the text already shaped.
+   */
+  @JvmStatic
+  public fun enableTextLayoutPrefetchAndroid(): Boolean = accessor.enableTextLayoutPrefetchAndroid()
 
   /**
    * Enables View Culling: as soon as a view goes off screen, it can be reused anywhere in the UI and pieced together with other items to create new UI elements.

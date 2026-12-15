@@ -168,6 +168,16 @@ class UIManager final : public ShadowTreeDelegate {
       const std::shared_ptr<const ShadowNode> &parentShadowNode,
       const std::shared_ptr<const ShadowNode> &childShadowNode) const;
 
+  using AppendChildListener = std::function<void(const ShadowNode &childShadowNode)>;
+
+  /*
+   * Sets a function that `appendChild` calls with each appended child, on
+   * the thread that renders. When React appends a child, the subtree of the
+   * child is complete. Set it before the first render, and only once: the
+   * listener is not synchronized with renders.
+   */
+  void setAppendChildListener(AppendChildListener listener);
+
   void completeSurface(
       SurfaceId surfaceId,
       const std::shared_ptr<std::vector<std::shared_ptr<const ShadowNode>>> &rootChildren,
@@ -272,6 +282,8 @@ class UIManager final : public ShadowTreeDelegate {
   std::unique_ptr<LazyShadowTreeRevisionConsistencyManager> lazyShadowTreeRevisionConsistencyManager_;
 
   std::shared_ptr<UIManagerAnimationBackend> animationBackend_;
+
+  AppendChildListener appendChildListener_;
 };
 
 } // namespace facebook::react

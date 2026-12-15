@@ -190,6 +190,13 @@ void UIManager::appendChild(
 
   auto& componentDescriptor = parentShadowNode->getComponentDescriptor();
   componentDescriptor.appendChild(parentShadowNode, childShadowNode);
+  if (appendChildListener_) {
+    appendChildListener_(*childShadowNode);
+  }
+}
+
+void UIManager::setAppendChildListener(AppendChildListener listener) {
+  appendChildListener_ = std::move(listener);
 }
 
 void UIManager::completeSurface(

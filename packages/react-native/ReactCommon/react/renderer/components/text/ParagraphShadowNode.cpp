@@ -8,6 +8,7 @@
 #include "ParagraphShadowNode.h"
 
 #include <cmath>
+#include <limits>
 
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
@@ -321,6 +322,32 @@ Size ParagraphShadowNode::rawContentSize() {
       .height = YGNodeLayoutGetRawHeight(&yogaNode_) -
           layoutMetrics_.contentInsets.top -
           layoutMetrics_.contentInsets.bottom};
+}
+
+std::optional<ParagraphShadowNode::TextLayoutPrefetch>
+ParagraphShadowNode::getTextLayoutPrefetch(
+    const LayoutContext& layoutContext,
+    Float maximumWidth) const {
+  if (!textLayoutManager_ || !measuredLayouts_.empty() || getIsLayoutClean()) {
+    return std::nullopt;
+  }
+  const auto& content = getContent(layoutContext);
+  if (!content.attachments.empty() || content.attributedString.isEmpty() ||
+      content.paragraphAttributes.adjustsFontSizeToFit) {
+    return std::nullopt;
+  }
+  return TextLayoutPrefetch{
+      .textLayoutManager = textLayoutManager_,
+      .attributedString = content.attributedString,
+      .paragraphAttributes = content.paragraphAttributes,
+      .textLayoutContext =
+          {.pointScaleFactor = layoutContext.pointScaleFactor,
+           .surfaceId = getSurfaceId()},
+      .layoutConstraints = {
+          .minimumSize = {.width = 0, .height = 0},
+          .maximumSize = {
+              .width = maximumWidth,
+              .height = std::numeric_limits<Float>::infinity()}}};
 }
 
 #pragma mark - LayoutableShadowNode
