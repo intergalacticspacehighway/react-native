@@ -198,6 +198,9 @@ public abstract class BaseViewManager<T extends View, C extends LayoutShadowNode
 
     // Other stuff
     view.setForeground(null);
+    if (view.getVisibility() != View.VISIBLE) {
+      view.setVisibility(View.VISIBLE);
+    }
 
     return view;
   }
