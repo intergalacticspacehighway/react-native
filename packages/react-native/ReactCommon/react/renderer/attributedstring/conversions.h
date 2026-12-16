@@ -474,6 +474,8 @@ parseProcessedFontVariant(const PropsParserContext & /*context*/, const RawValue
         result = (FontVariant)((int)result | (int)FontVariant::StylisticNineteen);
       } else if (item == "stylistic-twenty") {
         result = (FontVariant)((int)result | (int)FontVariant::StylisticTwenty);
+      } else if (item == "no-contextual") {
+        // Silently ignore unsupported OpenType 'no-contextual' to avoid per-node error log spam
       } else {
         LOG(ERROR) << "Unsupported FontVariant value: " << item;
       }
