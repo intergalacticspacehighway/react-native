@@ -812,12 +812,15 @@ internal constructor(
 
     val viewToUpdate = viewState.view ?: return
 
-    viewToUpdate.layoutDirection =
+    val targetDirection =
         when (layoutDirection) {
           1 -> View.LAYOUT_DIRECTION_LTR
           2 -> View.LAYOUT_DIRECTION_RTL
           else -> View.LAYOUT_DIRECTION_INHERIT
         }
+    if (viewToUpdate.layoutDirection != targetDirection) {
+      viewToUpdate.layoutDirection = targetDirection
+    }
 
     // Even though we have exact dimensions, we still call measure because some platform views (e.g.
     // Switch) assume that method will always be called before onLayout and onDraw. They use it to
@@ -830,10 +833,27 @@ internal constructor(
     // because of caching and calculation that may occur in onMeasure and onLayout. Layout
     // operations should also follow the native view hierarchy and go top to bottom for
     // consistency with standard layout passes (some views may depend on this).
-    viewToUpdate.measure(
-        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-    )
+    val sameSize =
+        width > 0 &&
+            height > 0 &&
+            viewToUpdate.measuredWidth == width &&
+            viewToUpdate.measuredHeight == height &&
+            viewToUpdate.width == width &&
+            viewToUpdate.height == height &&
+            !viewToUpdate.isLayoutRequested
+    val sameFrame =
+        sameSize &&
+            viewToUpdate.left == x &&
+            viewToUpdate.top == y &&
+            viewToUpdate.right == x + width &&
+            viewToUpdate.bottom == y + height
+
+    if (!sameSize) {
+      viewToUpdate.measure(
+          View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+      )
+    }
 
     // We update the layout of the RootView when there is a change in the layout of its child. This
     // is required to re-measure the size of the native View container (usually a FrameLayout) that
@@ -843,7 +863,7 @@ internal constructor(
     // defined in the JS side. Changes in the layout of inner views will not trigger an update  on
     // the layout of the root view.
     val parent = viewToUpdate.parent
-    if (parent is RootView) {
+    if (parent is RootView && !sameSize) {
       parent.requestLayout()
     }
 
@@ -859,7 +879,10 @@ internal constructor(
     } else if (parentViewState.viewManager != null) {
       parentViewManager = parentViewState.viewManager as IViewGroupManager<*>
     }
-    if (parentViewManager == null || !parentViewManager.needsCustomLayoutForChildren()) {
+    if (
+        !sameFrame &&
+            (parentViewManager == null || !parentViewManager.needsCustomLayoutForChildren())
+    ) {
       viewToUpdate.layout(x, y, x + width, y + height)
     }
 
