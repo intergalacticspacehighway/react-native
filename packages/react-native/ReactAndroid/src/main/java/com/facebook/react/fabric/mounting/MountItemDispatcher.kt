@@ -371,7 +371,7 @@ internal class MountItemDispatcher(
       return
     }
 
-    val deadline = lastFrameTimeNanos + FRAME_TIME_NS / 2
+    val deadline = lastFrameTimeNanos + PREMOUNT_BUDGET_NS
     dispatchPreMountItemsImpl(deadline)
   }
 
@@ -483,6 +483,7 @@ internal class MountItemDispatcher(
     private const val TAG: String = "MountItemDispatcher"
 
     private const val FRAME_TIME_NS: Long = (1000000000 / 60).toLong()
+    private const val PREMOUNT_BUDGET_NS: Long = 3_500_000L
 
     private fun <E> drainConcurrentItemQueue(queue: Queue<E>): List<E>? {
       if (queue.isEmpty()) {
