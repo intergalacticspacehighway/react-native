@@ -45,6 +45,7 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
     extends BaseJavaModule {
 
   private static final String TAG = "ViewManager";
+  private static final int MAX_RECYCLABLE_VIEWS_PER_SURFACE = 192;
 
   private volatile @Nullable ViewManagerDelegate<T> mDelegate = null;
 
@@ -275,7 +276,7 @@ public abstract class ViewManager<T extends View, C extends ReactShadowNode<?>>
     ThemedReactContext themedReactContext = (ThemedReactContext) viewContext;
     int surfaceId = themedReactContext.getSurfaceId();
     @Nullable Stack<T> recyclableViews = getRecyclableViewStack(surfaceId, false);
-    if (recyclableViews != null) {
+    if (recyclableViews != null && recyclableViews.size() < MAX_RECYCLABLE_VIEWS_PER_SURFACE) {
       T recyclableView = prepareToRecycleView(themedReactContext, view);
       if (recyclableView != null) {
         recyclableViews.push(recyclableView);
